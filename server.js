@@ -412,12 +412,25 @@ const artccCache = new Map();
 // FlightAware AeroAPI (the user's own key, from Settings): the flight plan's real from/to and times.
 // It bills per request, so a flight is asked about at most once every 10 minutes.
 const aeroCache = new Map();
+// A monthly cap on AeroAPI requests, so the app can't run up a bill. The default fits the free personal allowance
+// (US$5 a month at US$0.005 a request). shortcut: FlightAware's prices can change; the cap is editable in Settings.
+const AERO_CAP_DEFAULT = 1000;
+const aeroCap = () => Number.isFinite(settings.aeroCap) ? settings.aeroCap : AERO_CAP_DEFAULT;
+function aeroUsage() {
+  const m = new Date().toISOString().slice(0, 7);
+  if (settings.aeroUsage?.m !== m) settings.aeroUsage = { m, n: 0 };
+  return settings.aeroUsage;
+}
 async function aeroFlight(ident) {
   const hit = aeroCache.get(ident);
   if (hit && Date.now() - hit.at < 600e3) return hit.v;
+  const use = aeroUsage();
+  if (use.n >= aeroCap()) return { error: 'limit', limit: true };
   const r = await fetch('https://aeroapi.flightaware.com/aeroapi/flights/' + encodeURIComponent(ident) + '?max_pages=1', { headers: { 'x-apikey': settings.aeroKey }, signal: AbortSignal.timeout(10000) });
   if (r.status === 401 || r.status === 403) return { error: 'FlightAware did not accept the key' };
   if (!r.ok) return { error: 'FlightAware answered ' + r.status };
+  use.n++; // only answered requests are billed, so only they count toward the monthly limit
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
   const list = (await r.json()).flights || [];
   const f = list.find(x => x.actual_off && !x.actual_on) || list.find(x => !x.actual_on && !x.cancelled) || list[0];
   let v = { none: true };
@@ -426,7 +439,7 @@ async function aeroFlight(ident) {
     const end = p => {
       if (!p) return null;
       const a = airports.find(x => x[1] === p.code_icao || x[1] === p.code);
-      return { label: (p.city ? p.city + ' ' : '') + '(' + (p.code_iata || p.code_icao || p.code) + ')', pos: a ? [a[4], a[5]] : null };
+      return { label: (p.city ? p.city + ' ' : '') + '(' + (p.code_iata || p.code_icao || p.code) + ')', pos: a ? [a[4], a[5]] : null, icao: p.code_icao || p.code || null };
     };
     v = { from: end(f.origin), to: end(f.destination), status: f.status, type: f.aircraft_type, reg: f.registration, progress: f.progress_percent,
       out: f.actual_out || f.estimated_out || f.scheduled_out, in: f.actual_in || f.estimated_in || f.scheduled_in,
@@ -562,9 +575,93 @@ async function openskyAircraft(c) {
   return json;
 }
 const FEED_MS = 2000; // how often the home feed asks adsb.fi for new positions
+
+// ---------- your own receiver (PiAware, dump1090, readsb, tar1090) on the home network: optional, Settings > Feeder ----------
+// Read every second; its positions win over the internet's when it hears a plane, and the internet still fills in tail
+// numbers, types and planes the antenna can't hear. Only addresses on the home network are accepted, so this can't be
+// pointed at other websites.
+const isLanIp = h => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1$|f[cd][0-9a-f]{2}:|fe80:)/i.test(h);
+// A name counts as home network when it points only at home-network addresses (adsb.im's "adsb1-6.l.adsb.im" is a public
+// name for a 10.x address, so the name alone can't tell).
+async function isLanHost(h) {
+  if (isLanIp(h)) return true;
+  try { const all = await require('dns').promises.lookup(h, { all: true }); return all.length > 0 && all.every(x => isLanIp(x.address)); } catch (e) { return false; }
+}
+async function localRxBase(s) {
+  s = String(s || '').trim();
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
+  try { const u = new URL(s); return await isLanHost(u.hostname) ? u.href.replace(/\/+$/, '') : null; } catch (e) { return null; }
+}
+const RX_PATHS = ['/skyaware/data/aircraft.json', '/tar1090/data/aircraft.json', '/map/data/aircraft.json', '/data/aircraft.json', '/dump1090-fa/data/aircraft.json', '/dump1090/data/aircraft.json'];
+let rxUrl = null, rxStatus = { ok: false }; // rxUrl: the address that answered last time
+let rxFound = null, rxMisses = 0; // a receiver found on its own (Settings left empty), and how many reads in a row it has missed
+const rxTries = base => /\.json$/i.test(base) ? [base]
+  : [...RX_PATHS.map(p => base + p), ...(new URL(base).port ? [] : [base.replace(/^(https?:\/\/[^/]+).*$/, '$1:8080/data/aircraft.json')])];
+// With no address in Settings, look for a receiver under the names the common feeder images use, at start and every
+// 10 minutes. If none answers, the internet feeds carry on as before.
+const RX_GUESS = ['adsb-feeder.local', 'piaware.local', 'ultrafeeder.local', 'readsb.local', 'raspberrypi.local', 'localhost:8080'];
+async function findReceiver() {
+  if (settings.localRx || settings.localRxAuto === false || rxFound) return;
+  // all names at once (a name that doesn't exist takes ~5 s to fail); the first in the list that answers wins
+  const hits = await Promise.all(RX_GUESS.map(async h => {
+    const base = 'http://' + h;
+    if (!await isLanHost(new URL(base).hostname)) return null; // the name doesn't exist on this network
+    const ok = await Promise.all(rxTries(base).map(async u => {
+      try { const r = await get(u, 1500); return r.status === 200 && Array.isArray(JSON.parse(r.body).aircraft) ? u : null; } catch (e) { return null; }
+    }));
+    const u = ok.find(Boolean);
+    return u ? { base, u } : null;
+  }));
+  const hit = hits.find(Boolean);
+  if (hit && !settings.localRx && !rxFound) { rxFound = hit.base; rxUrl = hit.u; rxMisses = 0; console.log('Found a receiver at ' + hit.u); }
+}
+setTimeout(findReceiver, 3000); setInterval(findReceiver, 10 * 60000);
+async function localAircraft() {
+  const base = settings.localRx || (settings.localRxAuto === false ? '' : rxFound);
+  if (!base) { rxStatus = { ok: false, searching: settings.localRxAuto !== false }; return null; }
+  if (!await isLanHost(new URL(base).hostname)) { rxStatus = { ok: false, at: Date.now(), error: `${base} is not on your home network` }; return null; } // the name could point elsewhere later
+  const tries = rxUrl ? [rxUrl] : rxTries(base);
+  for (const u of tries) {
+    try {
+      const r = await get(u, 1500);
+      if (r.status !== 200) continue;
+      const j = JSON.parse(r.body);
+      if (!Array.isArray(j.aircraft)) continue;
+      rxUrl = u; rxMisses = 0;
+      rxStatus = { ok: true, auto: !settings.localRx, at: Date.now(), url: u, heard: j.aircraft.filter(a => a.lat != null && (a.seen_pos ?? 99) < 60).length };
+      return j.aircraft;
+    } catch (e) {}
+  }
+  rxUrl = null; // look in all the usual places again next time
+  if (!settings.localRx && ++rxMisses >= 10) { rxFound = null; rxStatus = { ok: false, searching: true }; return null; } // the found one has gone: search again later
+  rxStatus = { ok: false, at: Date.now(), error: `No receiver data found at ${base}` };
+  return null;
+}
+// what changes second to second: taken from your receiver when it has a fresher position than the internet
+const RX_LIVE = ['lat', 'lon', 'alt_baro', 'alt_geom', 'gs', 'track', 'baro_rate', 'geom_rate', 'squawk', 'seen_pos', 'seen', 'nav_altitude_mcp', 'nav_qnh', 'emergency', 'rssi'];
+function mergeLocal(json, loc) {
+  const byHex = new Map(json.aircraft.map(a => [String(a.hex).toLowerCase(), a]));
+  const home = settings.home, netNow = json.now > 1e12 ? json.now / 1000 : json.now || Date.now() / 1000;
+  const netLag = Math.max(0, Date.now() / 1000 - netNow); // the internet snapshot is this many seconds old already
+  let n = 0;
+  for (const l of loc) {
+    if (l.lat == null || (l.seen_pos ?? 99) > 15 || !l.hex) continue; // only planes it has a recent position for
+    const net = byHex.get(String(l.hex).toLowerCase());
+    if (net) {
+      if ((l.seen_pos ?? 0) <= netLag + (net.seen_pos ?? 99)) for (const k of RX_LIVE) if (l[k] != null) net[k] = l[k];
+      if (!net.flight && l.flight) net.flight = l.flight;
+      net.rx = 1; n++;
+    } else if (home && distMi(home, [l.lat, l.lon]) <= PUBLIC_RADIUS_NM * 1.15078) { json.aircraft.push({ ...l, rx: 1 }); n++; }
+  }
+  json.localRx = n; // how many planes your receiver is supplying right now
+}
+
 async function fetchAircraft() {
   // under the 1/sec limit: at most one request every 2 s, shared by everyone viewing (a 429 falls through to adsb.lol)
-  if (!lastPublic || Date.now() - lastPublic.at >= FEED_MS) {
+  const loc = await localAircraft();
+  let netErr = null;
+  if (!lastPublic || Date.now() - lastPublic.at >= FEED_MS) try {
     const c = settings.home;
     if (!c) throw new Error('Set your home location (Settings) so we know where to look');
     let json;
@@ -589,8 +686,12 @@ async function fetchAircraft() {
       }
     }
     lastPublic = { at: Date.now(), json };
-  }
-  return JSON.parse(JSON.stringify(lastPublic.json)); // copy: we stamp fields onto it below
+  } catch (e) { netErr = e; }
+  if (netErr && !loc) throw netErr;
+  // copy: we stamp fields onto it below. With the internet down, your receiver alone keeps the map going.
+  const out = netErr || !lastPublic ? { now: Date.now() / 1000, aircraft: [], attribution: { name: 'your receiver', link: settings.localRx } } : JSON.parse(JSON.stringify(lastPublic.json));
+  if (loc) mergeLocal(out, loc);
+  return out;
 }
 
 // Polled in the background so "first seen" keeps counting even when no browser is open.
@@ -673,12 +774,13 @@ async function refreshAircraft() {
   latest = { at: now, body: JSON.stringify(j) };
   logAircraft(j.aircraft || [], now);
 }
-let refreshing = false; // a slow/unreachable source must not stack up overlapping refreshes
+let refreshing = false, lastTick = 0; // a slow/unreachable source must not stack up overlapping refreshes
 setInterval(() => {
-  if (refreshing) return;
+  if (refreshing || (!settings.localRx && !rxFound && Date.now() - lastTick < 1900)) return; // every second with your own receiver, else every 2
+  lastTick = Date.now();
   refreshing = true;
   refreshAircraft().catch(() => {}).finally(() => { refreshing = false; });
-}, 2000);
+}, 1000);
 
 // ---------- exploring: live aircraft and ships wherever the map is scrolled to ----------
 // The home feed above only covers ~46 miles around home. When the page is looking somewhere else, it asks
@@ -1371,7 +1473,7 @@ const server = http.createServer(async (req, res) => {
       // Settings > More > Reset settings to default: every option back to how a fresh install starts. Home, office,
       // accounts, the ship key, cruise lines and favorites are kept unless "everything" is asked for.
       const b = JSON.parse(await readBody(req) || '{}');
-      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'contact', 'aisKey', 'aeroKey', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
+      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'localRx', 'localRxAuto', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
       const wasLan = !!settings.lanAccess;
       settings = Object.fromEntries(Object.entries(settings).filter(([k]) => keep.includes(k)));
       fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
@@ -1397,7 +1499,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, '{"ok":true}');
     }
     if (url.pathname === '/api/aircraft') {
-      if (!latest || Date.now() - latest.at > FEED_MS) await refreshAircraft();
+      if (!latest || Date.now() - latest.at > (settings.localRx || rxFound ? 1000 : FEED_MS)) await refreshAircraft();
       return send(res, 200, latest.body);
     }
     if (url.pathname === '/api/shipinfo') {
@@ -1423,7 +1525,9 @@ const server = http.createServer(async (req, res) => {
           setAisExplore([[r4(Math.min(90, cy + hy)), r4(cx - hx)], [r4(Math.max(-90, cy - hy)), r4(cx + hx)]]);
         }
       }
-      return send(res, 200, JSON.stringify({ keySet: !!aisKey(), status: ais.status, error: ais.error,
+      const live = ais.status === 'live' || aishub.ok;
+      return send(res, 200, JSON.stringify({ keySet: !!aisKey() || !!aishubUser(), status: live ? 'live' : aisKey() ? ais.status : 'connecting',
+        error: live ? null : ais.error || aishub.error, aishub: aishubUser() ? { ok: aishub.ok, error: aishub.error, at: aishub.at, ships: aishub.n } : null,
         watch: { ships: watchSet.size, seen: Object.keys(lastSeen).filter(k => watchSet.has(k)).length },
         ships: [...ships.values()].filter(x => x.lat != null) }));
     }
@@ -1456,13 +1560,17 @@ const server = http.createServer(async (req, res) => {
         if ('office' in b) settings.office = b.office && pt(b.office.pos)
           ? { name: String(b.office.name || 'Office').slice(0, 40), pos: pt(b.office.pos), label: String(b.office.label || '').slice(0, 120) } : null;
         if ('faUser' in b && /^[A-Za-z0-9_.-]{0,40}$/.test(b.faUser || '')) { settings.faUser = b.faUser || ''; faCache = null; }
+        if ('localRx' in b) { const v = await localRxBase(b.localRx); if (v !== null) { settings.localRx = v; rxUrl = null; rxFound = null; rxStatus = { ok: false }; if (!v) setTimeout(findReceiver, 500); } }
+        if ('localRxAuto' in b) { settings.localRxAuto = !!b.localRxAuto; if (!settings.localRxAuto) rxFound = null; else setTimeout(findReceiver, 500); }
         if ('contact' in b) settings.contact = String(b.contact || '').slice(0, 100);
         if ('cruiseLines' in b) {
           settings.cruiseLines = Array.isArray(b.cruiseLines) ? b.cruiseLines.filter(n => CRUISE_BRANDS.some(x => x[1] === n)) : undefined;
           setTimeout(watchRefresh, 500);
         }
         if ('aisKey' in b) { settings.aisKey = String(b.aisKey || '').trim().slice(0, 100); setTimeout(watchConnect, 2000); }
+        if ('aishubUser' in b && /^[A-Za-z0-9_.@-]{0,60}$/.test(b.aishubUser || '')) { const changed = (b.aishubUser || '') !== aishubUser(); settings.aishubUser = b.aishubUser || ''; if (changed) setTimeout(aishubPoll, 1000); }
         if ('aeroKey' in b) { settings.aeroKey = String(b.aeroKey || '').trim().slice(0, 100); aeroCache.clear(); }
+        if ('aeroCap' in b) { const n = Math.round(Number(b.aeroCap)); if (Number.isFinite(n) && n >= 0) settings.aeroCap = Math.min(n, 1000000); }
         if ('openskyId' in b) { settings.openskyId = String(b.openskyId || '').trim().slice(0, 100); osToken = osLast = null; osBlockedUntil = 0; }
         if ('openskySecret' in b) { settings.openskySecret = String(b.openskySecret || '').trim().slice(0, 100); osToken = osLast = null; osBlockedUntil = 0; }
         if ('lanAccess' in b &&!!b.lanAccess !== !!settings.lanAccess) { settings.lanAccess = !!b.lanAccess; setTimeout(relisten, 500); }
@@ -1475,11 +1583,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, JSON.stringify({
         home: settings.home || null, homeLabel: settings.homeLabel || '', homeName: settings.homeName || '', office: settings.office || null,
         faUser: faUser(), contact: contactSetting() || '',
+        localRx: settings.localRx || '', localRxAuto: settings.localRxAuto !== false, localRxStatus: rxStatus,
         cruiseLines: Array.isArray(settings.cruiseLines) ? settings.cruiseLines : null,
         cruiseLineOptions: CRUISE_BRANDS.filter(x => x[3]).map(x => x[1]), // lines with a fleet list to watch
+        aeroUsed: aeroUsage().n, aeroCap: aeroCap(),
         aeroKeySet: !!settings.aeroKey, aeroKeyHint: settings.aeroKey && isLocalReq(req) ? '••••' + settings.aeroKey.slice(-4) : '',
         openskySet: openskyKeySet(), openskyHint: settings.openskyId && isLocalReq(req) ? '••••' + settings.openskyId.slice(-4) : '',
-        aisKeySet: !!aisKey(), aisKeyHint: aisKey() && isLocalReq(req) ? '••••' + aisKey().slice(-4) : '',
+        aishubUser: aishubUser(), aisKeySet: !!aisKey(), aisKeyHint: aisKey() && isLocalReq(req) ? '••••' + aisKey().slice(-4) : '',
         lanAccess: !!settings.lanAccess, lanUrls: lanUrls(), thisPc: isLocalReq(req),
         localUrl: `http://localhost:${PORT}`, networkUrls: isLocalReq(req) ? networkUrls() : [],
       }));
@@ -1810,6 +1920,55 @@ function onAisMessage(m) {
   s.seen = Date.now();
   rememberShip(s);
 }
+
+// ---------- AISHub (optional, your own AISHub username from Settings > Ships) ----------
+// AISHub shares ship positions between members who feed it their own AIS receiver. The app asks for the ships around home
+// once a minute (AISHub asks members not to ask more often) and merges them with AISStream's: a ship's newer report wins.
+// shortcut: written from AISHub's published web-service format (format=1, JSON); adjust fields here if theirs differ.
+const aishub = { ok: false, error: null, at: 0, n: 0 };
+const aishubUser = () => String(settings.aishubUser || '').trim();
+async function aishubPoll() {
+  const user = aishubUser(), box = aisBox();
+  if (!user || !box) { Object.assign(aishub, { ok: false, error: null, n: 0 }); return; }
+  try {
+    const [[north, west], [south, east]] = box;
+    const r = await get(`https://data.aishub.net/ws.php?username=${encodeURIComponent(user)}&format=1&output=json&compress=0`
+      + `&latmin=${south}&latmax=${north}&lonmin=${west}&lonmax=${east}`, 20000);
+    if (r.status !== 200) throw new Error('AISHub answered ' + r.status);
+    const j = JSON.parse(r.body), head = Array.isArray(j) ? j[0] : j;
+    if (head?.ERROR) throw new Error('AISHub: ' + (head.ERROR_MESSAGE || 'request refused'));
+    const list = Array.isArray(j) && Array.isArray(j[1]) ? j[1] : [];
+    for (const v of list) aishubShip(v);
+    Object.assign(aishub, { ok: true, error: null, at: Date.now(), n: list.length });
+  } catch (e) { Object.assign(aishub, { ok: false, error: e.message, at: Date.now() }); }
+}
+function aishubShip(v) {
+  const mmsi = String(v.MMSI ?? '');
+  if (!/^\d{9}$/.test(mmsi)) return;
+  const t = typeof v.TIME === 'number' ? v.TIME * 1000 : Date.parse(String(v.TIME || '').replace(' GMT', 'Z').replace(' ', 'T')) || Date.now();
+  const s = ships.get(mmsi) || { mmsi };
+  ships.set(mmsi, s);
+  // what doesn't change: fill in whatever AISStream hasn't told us yet
+  s.name = s.name || aisText(v.NAME);
+  s.callsign = s.callsign || aisText(v.CALLSIGN);
+  if (!s.imo && v.IMO > 0) s.imo = v.IMO;
+  if (s.type == null && v.TYPE > 0) s.type = v.TYPE;
+  const len = (+v.A || 0) + (+v.B || 0), beam = (+v.C || 0) + (+v.D || 0);
+  if (!s.length && len > 0 && len < 500) s.length = len;
+  if (!s.beam && beam > 0 && beam < 80) s.beam = beam;
+  if (!s.destination && v.DEST) s.destination = aisText(v.DEST);
+  // the position: only when it is newer than the one we have
+  const lat = +v.LATITUDE, lon = +v.LONGITUDE;
+  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || (s.seen && s.seen >= t)) { rememberShip(s); return; }
+  s.lat = lat; s.lon = lon;
+  s.sog = v.SOG != null && v.SOG < 102.3 ? +v.SOG : null;
+  s.cog = v.COG != null && v.COG < 360 ? +v.COG : null;
+  s.heading = v.HEADING != null && v.HEADING < 360 ? +v.HEADING : null;
+  if (v.NAVSTAT != null) s.nav = +v.NAVSTAT;
+  s.seen = Math.min(t, Date.now());
+  rememberShip(s);
+}
+setTimeout(() => { aishubPoll(); setInterval(aishubPoll, 60000); }, 8000);
 
 // ---------- Cruise Finder: a ship's radio ID from its name ----------
 // Type a ship's name in the Jump to box: if it isn't already on the map, the ship's radio ID (MMSI) is read from its

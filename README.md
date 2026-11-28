@@ -66,6 +66,8 @@ bottom-right corner.
   airline logo (or a text tile), flight number, route, aircraft type and photo (when there are several photos they flip every 2 seconds), altitude, speed, heading and distance, and
   a line showing the path of the flight beside a small map of where the plane is right now, for each plane within 2 nm of home (and for 5 minutes after it passes, marked "Left N min ago"), plus the time it was seen in 24-hour time and the plane's age when known, 8 seconds each (click for the next, ✕ Close
   to close the window). Good for a spare monitor or TV
+- **Your own receiver**: optional. The app finds a PiAware, adsb.im, readsb or tar1090 receiver on your home network by itself (or enter its address in Settings, Feeder) and reads it every second. Its positions win for planes it hears; the internet fills in the rest
+- **AISHub ships**: optional. If you share your AIS receiver with AISHub, add your username in Settings (Ships) and members' ships are added once a minute, with or without AISStream
 - **Backup plane feed**: optional. Add your own OpenSky API client in Settings (Flights) and the app falls back to OpenSky, at most every 30 seconds, whenever adsb.fi is down
 - **Favorite planes**: star any plane (or type its tail number) and the app watches for it worldwide, shows whether
   it's flying now or where it was last seen. When one is in range (or a plane matching your Watch list is) it can't be missed: a gold banner across the top, a

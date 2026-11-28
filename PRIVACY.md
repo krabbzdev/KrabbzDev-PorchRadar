@@ -4,7 +4,7 @@ Porch Radar runs on your own PC. It has no accounts, no analytics and no trackin
 
 ## What stays on your PC
 
-- **Settings**: your home address and coordinates, an optional office, favorites, your Watch list, an optional FlightAware username, and any keys you add (AISStream, OpenSky). They are stored in `settings.json` next to the program.
+- **Settings**: your home address and coordinates, an optional office, favorites, your Watch list, an optional FlightAware username, and any keys you add (AISStream, OpenSky, FlightAware AeroAPI). They are stored in `settings.json` next to the program.
 - **The debug log**: `app.log` next to the program. It leaves your PC only if you choose **Email debug log** and send the email yourself.
 - **Display choices**: theme, map style and similar options are kept in your browser.
 
@@ -32,10 +32,16 @@ To do its job, the app contacts these services directly from your computer. Each
 | FAA open data (services6.arcgis.com) | Nothing about you; the app downloads the airspace outlines | Once a week, only after you turn on Special Use Airspace or ARTCC boundaries |
 | jsDelivr | Airline codes, for logos | Always |
 | AISStream.io | The area around your home, with your AISStream key | Only if you add a key |
+| AISHub | The area around your home, with your AISHub username | Only if you add a username; once a minute |
 | FlightAware | The feeder username in Settings | Only if you add one |
+| FlightAware AeroAPI | Flight numbers you look at (one you open, one passing overhead, ones on the Flight Wall), with your AeroAPI key | Only if you add a key; each flight at most once every 10 minutes, up to the monthly limit in Settings |
 | ADS-B Exchange | The plane you are viewing | Only when you open its viewer |
 | jsDelivr, Hugging Face | Nothing about you; the voice files are downloaded | Only if you pick a Kokoro voice (the words spoken never leave your PC) |
 | GitHub | Nothing about you; the app checks for and downloads updates, and downloads the plane-alert list of interesting planes once a day | Updates unless you turn them off; the list always |
+
+## Your own receiver
+
+If you enter a receiver address in **Settings → Feeder**, the app reads aircraft positions from it on your home network. With no address, it looks for one by itself under the usual feeder names (such as `piaware.local` and `adsb-feeder.local`) every 10 minutes; turn off **Find my receiver automatically** to stop that. Only home-network addresses are used, and nothing is sent to the receiver except the request for its data.
 
 ## Other people on your network
 

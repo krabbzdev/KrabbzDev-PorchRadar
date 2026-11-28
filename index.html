@@ -393,12 +393,13 @@
   #takeover.show { display: grid; }
   @keyframes toIn { from { opacity: 0; transform: scale(1.02); } }
   /* the close-up's header is a departure board, like the Flight Wall: logo, flight and route in split-flap tiles, and where it stands */
-  .to-bar { display: flex; align-items: center; gap: 24px; padding: 14px 20px 12px; background: #000; border-bottom: 2px solid #ffb000; color: #fff; }
+  .to-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: 14px 20px 12px; background: #000; border-bottom: 2px solid #ffb000; color: #fff; }
   .to-bar .lbl { display: flex; flex-direction: column; gap: 6px; color: #ffb000; flex: none; }
   .to-bar .lbl b { display: flex; align-items: center; gap: 8px; font: 800 13px Inter, sans-serif; letter-spacing: .18em; text-transform: uppercase; }
   .to-bar .lbl i { width: 10px; height: 10px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 10px var(--hot); animation: blink 1s infinite; }
   .to-bar .lbl small { font: 600 11px Inter, sans-serif; letter-spacing: .08em; color: #ffb00099; }
-  .to-bar-info { display: flex; align-items: center; gap: 22px; min-width: 0; flex: 1; }
+  .to-bar-info { display: flex; align-items: center; gap: 22px; min-width: 0; } /* the middle column: centred on the page */
+  .to-bar-end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
   .to-logo { width: 72px; height: 72px; flex: none; border-radius: 12px; background: #fff; color: #033C74; display: grid; place-items: center; overflow: hidden; font: 900 22px Inter, sans-serif; }
   .to-logo img { width: 86%; height: 86%; object-fit: contain; }
   .to-flt { font: 800 clamp(26px, 2.6vw, 46px) var(--mono); color: #ffb000; line-height: 1; }
@@ -413,11 +414,11 @@
   .to-status small { display: block; font: 600 11px Inter, sans-serif; letter-spacing: 0; text-transform: none; color: #ffb000bb; margin-top: 2px; }
   .to-status:empty { display: none; }
   #toClose { flex: none; background: #1a1200; color: #ffb000; border: 1px solid #ffb00066; border-radius: 10px; padding: 9px 15px; font: 600 14px Inter, sans-serif; cursor: pointer; }
-  @media (max-width: 960px) { .to-bar { flex-wrap: wrap; gap: 12px; } .to-bar .lbl small { display: none; } .to-bar-info { flex-basis: 100%; order: 3; flex-wrap: wrap; gap: 12px; } .to-logo { width: 52px; height: 52px; } }
+  @media (max-width: 960px) { .to-bar { display: flex; flex-wrap: wrap; gap: 12px; } .to-bar-end { margin-left: auto; } .to-bar .lbl small { display: none; } .to-bar-info { flex-basis: 100%; order: 3; flex-wrap: wrap; gap: 12px; } .to-logo { width: 52px; height: 52px; } }
   .to-body { display: grid; grid-template-columns: clamp(300px, 22vw, 420px) 1fr 400px; min-height: 0; } /* the numbers on the left, the map in the middle, who it is (and the dials) on the right */
   .to-left { border-left: 0 !important; border-right: 1px solid var(--line); }
   .to-right { display: flex; flex-direction: column; }
-  .to-right .to-photo { height: clamp(160px, 22vh, 240px); }
+  .to-right .to-photo { height: clamp(150px, 20vh, 230px); }
   .to-right > * { flex-shrink: 0; } /* the photo keeps its height; the column scrolls instead */
   .to-right .to-inst { margin: auto 0 0; border-radius: 0; border: 0; border-top: 1px solid #ffb00026; background: #000; padding: 14px 8px 12px; } /* the dials sit at the bottom of the right column */
   .to-mapwrap { position: relative; min-height: 0; }
@@ -451,7 +452,7 @@
   .to-legend { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; margin-top: 4px; }
   .to-legend .alt { color: #ffb000; } .to-legend .spd { color: #8fd3ff; }
   .to-near { display: flex; flex-direction: column; gap: 6px; }
-  .to-near button { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; text-align: left; background: #0d0d0d; border: 1px solid #ffb00033; border-radius: 10px; padding: 7px 12px; color: #fff; font: inherit; cursor: pointer; }
+  .to-near button { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; text-align: left; background: #0d0d0d; border: 1px solid #ffb00033; border-radius: 10px; padding: 5px 12px; color: #fff; font: inherit; cursor: pointer; }
   .to-near button:hover { border-color: #ffb000; }
   .to-near b { font: 800 15px var(--mono); color: #ffb000; }
   .to-near span { font-size: 13px; color: #ffffffbb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1330,6 +1331,10 @@
         <div class="where" id="aisCur"></div>
         <div class="row"><input id="aisIn" placeholder="Paste your AISStream API key" autocomplete="off" spellcheck="false"><button id="aisClear" title="Remove the saved key">Remove</button></div>
         <p class="hint">Your key stays on this PC (in settings.json). AISStream receives the area around your home so it can send the ships there.</p>
+        <label class="lbl" style="margin-top:10px" for="aishubIn">AISHub username <small>optional</small></label>
+        <input id="aishubIn" placeholder="Your AISHub username" autocomplete="off" spellcheck="false">
+        <p class="hint">If you feed your own AIS receiver to <a href="https://www.aishub.net/" target="_blank" rel="noopener">AISHub</a>, their members' ships are added too, once a minute. It works on its own or alongside AISStream. AISHub receives your username and the area around your home.</p>
+        <p class="hint" id="aishubMsg"></p>
         <label class="lbl" style="margin-top:6px">Cruise lines to watch worldwide</label>
         <div class="line-grid" id="cruiseLines"></div>
         <div class="acts left" style="margin:6px 0 4px"><button type="button" id="linesAll">Select all</button><button type="button" id="linesNone">Clear all</button></div>
@@ -1343,7 +1348,9 @@
         <p class="hint">Need a key for these advanced features? <a href="https://www.flightaware.com/aeroapi/signup/personal" target="_blank" rel="noopener">Sign up for a personal AeroAPI account here</a>.</p>
         <div class="where" id="aeroCur"></div>
         <div class="row"><input id="aeroIn" placeholder="Paste your AeroAPI key" autocomplete="off" spellcheck="false"><button id="aeroClear" title="Remove the saved key">Remove</button></div>
-        <p class="hint">AeroAPI charges per request, so the app asks about a flight only when you open its card, at most once every 10 minutes. The key stays on this PC (in settings.json).</p>
+        <p class="hint">AeroAPI charges per request, so the app asks only about the flights you look at: one you open, one passing overhead, and the ones on the Flight Wall. Each flight at most once every 10 minutes. The real route then shows everywhere in the app. The key stays on this PC (in settings.json).</p>
+        <div class="row"><label for="aeroCapIn" style="white-space:nowrap">Most requests a month</label><input id="aeroCapIn" type="number" min="0" step="100" style="max-width:120px"><span id="aeroUse" class="hint" style="margin:0"></span></div>
+        <p class="hint">1,000 a month fits FlightAware's free personal allowance (US$5 at half a cent each, at the time of writing). When the limit is reached, routes come from the free data until the next month.</p>
       </div>
       <div class="place" id="osBox">
         <h4>🛰 Backup plane feed <small>optional, your own OpenSky account</small></h4>
@@ -1368,6 +1375,11 @@
         <h4>📡 FlightAware feeder <small>optional</small></h4>
         <p class="hint">Only if you run your own ADS-B receiver that feeds FlightAware. Your stats then show in the right-hand panel.</p>
         <input id="faIn" placeholder="FlightAware username">
+        <h4 style="margin-top:16px">🛰 Your own receiver <small>optional</small></h4>
+        <p class="hint">Run a PiAware, dump1090, readsb or tar1090 receiver at home? The app looks for it on your home network by itself (or enter its address) and reads it every second. Planes your antenna hears move in real time; the internet still fills in tail numbers, types and anything out of the antenna's reach. If the receiver goes offline, the app carries on with the internet alone.</p>
+        <input id="rxIn" placeholder="Leave empty to find it automatically, or e.g. http://192.168.1.50">
+        <label class="chk" title="With no address above, look for a PiAware, adsb.im or similar receiver on your home network every 10 minutes"><input type="checkbox" id="rxAuto"> Find my receiver automatically</label>
+        <p class="hint" id="rxMsg" style="margin-top:6px"></p>
         <details class="more">
           <summary>Advanced: photo lookup contact</summary>
           <p class="hint">Planespotters.net asks each app for a contact email or web page. Leave the default unless you have a reason to change it.</p>
@@ -1480,8 +1492,8 @@
   <div class="to-bar">
     <span class="lbl"><b><i></i>Traffic overhead</b><small>Closes by itself · Esc to close</small></span>
     <div class="to-bar-info" id="toBar"></div>
-    <div class="to-status" id="toStatus"></div>
-    <button id="toClose" title="Close the close-up (Esc)">✕ Close</button>
+    <div class="to-bar-end"><div class="to-status" id="toStatus"></div>
+    <button id="toClose" title="Close the close-up (Esc)">✕ Close</button></div>
   </div>
   <div class="to-body">
     <div class="to-info to-left" id="toLeft"></div>
@@ -2763,6 +2775,8 @@ function inferredTo(a) {
 }
 // {from, to, guessed} for display; guessed = worked out from the flight path, not a published route
 function routeParts(a) {
+  const ae = a.flight && aeroCli?.get(a.flight)?.v; // FlightAware's flight plan, when one was already fetched (see aeroFor)
+  if (ae?.from || ae?.to) return { from: ae.from?.label || null, to: ae.to?.label || null, fromIcao: ae.from?.icao, toIcao: ae.to?.icao, guessed: false };
   const leg = publishedLeg(a);
   if (leg) return { from: leg.A.label, to: leg.B.label, fromIcao: leg.A.icao, toIcao: leg.B.icao, guessed: false };
   const f = inferredFrom(a), t = inferredTo(a);
@@ -3360,11 +3374,12 @@ function drawTakeover(a) {
   // frame home, the plane, its recent trail and where it's heading; refit as it moves
   const pts = [home, [a.lat, a.lon], ...trail.slice(-25)];
   if (proj) pts.push(ahead(a, 45));
-  toMap.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 15, animate: toFitted });
+  // one zoom step closer than "everything fits", centred on the plane
+  const toBounds = L.latLngBounds(pts).pad(0.25), zNow = Math.min(Math.min(toMap.getBoundsZoom(toBounds), 15) + 1, 17);
+  toMap.setView([a.lat, a.lon], zNow, { animate: toFitted });
   toFitted = true;
   // The 2-second markers: each is a dot. A dot at least ~120 px clear of the last labelled one gets one short line on the map (speed and
   // altitude); every dot shows the full reading (speed, heading, altitude, position) on hover, and a labelled one on click.
-  const zNow = Math.min(toMap.getBoundsZoom(L.latLngBounds(pts).pad(0.25)), 15);
   let lastP = null, flip = 0;
   toCrumbs.forEach((c, i) => {
     if (i === toCrumbs.length - 1) return; // the plane itself is drawn on the newest one
@@ -3389,7 +3404,7 @@ function drawTakeover(a) {
       <div style="min-width:0"><div class="to-flt">${flapT(id)}</div><div class="to-brd-sub">${[modelOf(a), airlineOf(a) ? `<em>${esc(airlineOf(a))}</em>` : ''].filter(Boolean).join(' · ')}</div></div>
       ${rp.fromIcao || rp.toIcao ? `<div style="min-width:0"><div class="to-brd-route">${flapT(code(rp.fromIcao))}<span class="ar">→</span>${flapT(code(rp.toIcao))}</div>
         <div class="to-brd-cities">${esc(short(rp.from) || 'unknown')} → ${esc(short(rp.to) || 'unknown')}${rp.guessed ? ' <small>(estimated)</small>' : ''}</div></div>` : '<div class="to-brd-none">Route not published</div>'}`;
-    flipIn($('toBar'));
+    flipIn($('toBar'), true);
   }
   const c = cpa(a);
   $('toStatus').innerHTML = !c ? `Overhead<small>${distTxt(a.dist, 2)} from home</small>` : c.passed
@@ -3428,7 +3443,7 @@ function drawTakeover(a) {
     <div class="to-main">
       <div class="to-strip2">
         <div><em>Altitude</em><b>${esc(fmtAlt(a.alt))}</b>${fpmTxt(a.vr) ? `<span>${fpmTxt(a.vr)}</span>` : ''}</div>
-        <div><em>Speed</em><b>${speedTxt(a.gs) || '—'}</b></div>
+        <div><em>Speed</em><b>${speedTxt(a.gs) || '—'}</b>${a.gs != null ? `<span>${nautical ? Math.round(a.gs * 1.15078) + ' mph' : Math.round(a.gs) + ' kt'}</span>` : ''}</div>
         <div><em>Heading</em><b>${a.track != null ? String(Math.round(a.track) % 360).padStart(3, '0') + '° ' + compass(a.track) : '—'}</b></div>
         <div><em>From home${infoBtn('Distance')}</em><b>${distTxt(a.dist, 2)} ${compass(a.brg)}</b>${infoText('Distance')}</div>
         <div><em>Squawk${infoBtn('Squawk')}</em><b>${esc(a.squawk || '—')}</b>${SQUAWK_MEANS[a.squawk] ? `<span>${SQUAWK_MEANS[a.squawk]}</span>` : ''}${infoText('Squawk')}</div>
@@ -3527,10 +3542,10 @@ function toGraph(a) {
 function toHistory(a) {
   const when = t => { const d = new Date(t), today = new Date().toDateString() === d.toDateString(); return (today ? 'today ' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ') + timeOf(t); };
   const rows = [
-    a.firstSeen ? ['Here since', timeOf(a.firstSeen)] : null,
-    ['Visits', a.isNew ? 'First time here in 30 days' : a.visits ? `${a.visits} in the last 30 days` : ''],
+    a.firstSeen ? ['Here since', timeOf(a.firstSeen)] : ['On screen since', timeOf(toOpenedAt)],
+    ['Visits', a.isNew ? 'First time here in 30 days' : a.visits ? `${a.visits} in the last 30 days` : 'No earlier visits on record'],
     a.lastVisit && !a.isNew ? ['Last time', when(a.lastVisit)] : null,
-    isFav(a.hex, a.reg) ? ['You follow it', '★ Favorite plane'] : isHot(a) ? ['You follow it', '★ On your Watch list'] : null,
+    ['Following', isFav(a.hex, a.reg) ? '★ Favorite plane' : isHot(a) ? '★ On your Watch list' : 'Not followed'],
   ].filter(r => r && r[1]);
   return rows.length ? `<h5 class="to-h">Its history here</h5><table class="to-tbl">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>` : '';
 }
@@ -4049,6 +4064,7 @@ function renderDetail() { $('detail').className = ''; }
 // ---------- data source ----------
 let DEMO_NO_SERVER = false;
 let attribution = null;
+let rxCount = 0; // planes your own receiver is supplying (Settings > Feeder)
 async function poll() {
   try {
     let list;
@@ -4058,13 +4074,13 @@ async function poll() {
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || r.status);
       list = j.aircraft || [];
-      attribution = j.attribution || null;
+      attribution = j.attribution || null; rxCount = j.localRx || 0;
     }
     update(list);
     $('live').className = 'live';
     // public data must credit its source (adsb.fi terms)
     const src = DEMO ? 'Demo data' : `Live via <a href="${attribution?.link || 'https://adsb.fi'}" target="_blank" rel="noopener">${attribution?.name || 'adsb.fi'}</a>`;
-    $('liveTxt').innerHTML = `${src} · ${new Date().toLocaleTimeString()}`;
+    $('liveTxt').innerHTML = `${src}${rxCount ? ` + your receiver (${rxCount})` : ''} · ${new Date().toLocaleTimeString()}`;
     $('banner').className = 'banner';
   } catch (e) {
     $('live').className = 'live off';
@@ -4085,7 +4101,8 @@ async function init() {
   if (!home && DEMO) home = [27.9506, -82.4572];
   drawHome(); fitRadius(); loadAirports(); drawPois();
   if (!home && !DEMO) openHome(true, true); // first run ever: ask for the home address
-  poll(); setInterval(poll, 2000);
+  // every second when your own receiver is set (it updates that often), else every 2 seconds
+  (async function loop() { await poll(); setTimeout(loop, rxCount ? 1000 : 2000); })();
   pollFa(); setInterval(pollFa, 10 * 60000);
   pollLog(); setInterval(pollLog, 30000);
   checkVersion(); setInterval(checkVersion, 60000);
@@ -4389,6 +4406,9 @@ async function openHome(focusHome, firstRun) {
   $('homeResults').innerHTML = $('officeResults').innerHTML = '';
   showWhere('home'); showWhere('office');
   $('faIn').value = cfg.faUser || '';
+  $('rxIn').value = cfg.localRx || ''; $('rxAuto').checked = cfg.localRxAuto !== false; showRx();
+  $('aishubIn').value = cfg.aishubUser || '';
+  $('aishubMsg').textContent = !cfg.aishubUser ? '' : shipData.aishub?.ok ? `✅ Connected: ${shipData.aishub.ships} ship${shipData.aishub.ships === 1 ? '' : 's'} near home.` : shipData.aishub?.error ? '⚠ ' + shipData.aishub.error : 'Saved. Ships arrive within a minute.';
   $('lanIn').checked = !!cfg.lanAccess;
   // every address the dashboard is (or would be) served at
   const net = cfg.networkUrls || [];
@@ -4434,6 +4454,16 @@ function showOs() {
 $('osId').addEventListener('input', () => { osClear = false; showOs(); });
 $('osSecret').addEventListener('input', () => { osClear = false; showOs(); });
 $('osClear').onclick = () => { $('osId').value = $('osSecret').value = ''; osClear = !!cfg.openskySet; showOs(); };
+// Your own receiver: whether the app found it, and how many planes it hears
+function showRx() {
+  const st = cfg.localRxStatus || {}, typed = $('rxIn').value.trim(), m = $('rxMsg');
+  m.textContent = !cfg.localRx && st.ok && st.auto && !typed ? `✅ Found automatically at ${st.url.replace(/\/[^/]*\/?data\/aircraft\.json$|\/data\/aircraft\.json$/, '')}: hearing ${st.heard} plane${st.heard === 1 ? '' : 's'} right now.`
+    : !cfg.localRx ? (typed ? 'Click Save to start reading it. Only addresses on your home network work.' : cfg.localRxAuto !== false ? 'No receiver found yet. The app keeps looking every 10 minutes and uses the internet meanwhile.' : 'Not set: positions come from the internet only.')
+    : typed.replace(/\/+$/, '') !== cfg.localRx && 'http://' + typed.replace(/\/+$/, '') !== cfg.localRx ? 'Click Save to switch to this address.'
+    : st.ok ? `✅ Connected: hearing ${st.heard} plane${st.heard === 1 ? '' : 's'} right now.`
+    : st.error ? `⚠ ${st.error}. Check the address, and that the receiver's map page opens in a browser on this PC.` : 'Connecting…';
+}
+$('rxIn').addEventListener('input', showRx);
 let aeroClear = false;
 function showAero() {
   const el = $('aeroCur'), typed = $('aeroIn').value.trim();
@@ -4441,6 +4471,8 @@ function showAero() {
   el.innerHTML = aeroClear ? 'The saved key will be removed when you click Save.'
     : typed ? '🔑 New key entered <b style="color:var(--accent)">· click Save to use it</b>'
     : cfg.aeroKeySet ? '🔑 Key saved (' + esc(cfg.aeroKeyHint) + ')' : 'No key yet, so routes come from the free published data only.';
+  if (document.activeElement !== $('aeroCapIn')) $('aeroCapIn').value = cfg.aeroCap ?? 1000;
+  $('aeroUse').textContent = `Used this month: ${(cfg.aeroUsed || 0).toLocaleString()}`;
 }
 $('aeroIn').addEventListener('input', () => { aeroClear = false; showAero(); });
 $('aeroClear').onclick = () => { $('aeroIn').value = ''; aeroClear = !!cfg.aeroKeySet; showAero(); };
@@ -4609,13 +4641,16 @@ $('saveHome').onclick = async () => {
     homeName: $('homeNameIn').value.trim(),
     office: isFinite(oLat) && isFinite(oLon) ? { name: $('offName').value.trim() || 'Office', pos: [oLat, oLon], label: placeLabel.office } : null,
     faUser: $('faIn').value.trim(),
+    localRx: $('rxIn').value.trim(), localRxAuto: $('rxAuto').checked,
     contact: $('contactIn').value.trim(),
     lanAccess: $('lanIn').checked,
     // all ticked = null, so lines added later are watched too
     cruiseLines: (() => { const boxes = [...$('cruiseLines').querySelectorAll('input')]; return !boxes.length || boxes.every(c => c.checked) ? null : boxes.filter(c => c.checked).map(c => c.value); })(),
     ...($('aeroIn').value.trim() ? { aeroKey: $('aeroIn').value.trim() } : aeroClear ? { aeroKey: '' } : {}),
+    ...($('aeroCapIn').value !== '' ? { aeroCap: +$('aeroCapIn').value } : {}),
     ...($('osId').value.trim() && $('osSecret').value.trim() ? { openskyId: $('osId').value.trim(), openskySecret: $('osSecret').value.trim() } : osClear ? { openskyId: '', openskySecret: '' } : {}),
     ...($('aisIn').value.trim() ? { aisKey: $('aisIn').value.trim() } : aisClear ? { aisKey: '' } : {}),
+    aishubUser: $('aishubIn').value.trim(),
   };
   await saveCfg(patch);
   if (homeChanged) setHome(lat, lon); else drawHome(); // redraw so a new pin name shows
@@ -4791,7 +4826,7 @@ function renderShipPanel() {
   const body = $('shipsBody');
   if (!shipData.keySet) {
     $('shipsSum').textContent = 'not set up';
-    body.innerHTML = `<p class="fa-note" style="margin-top:10px">See cruise ships and other boats near you, live. It's free: you just need an AISStream.io key.</p>
+    body.innerHTML = `<p class="fa-note" style="margin-top:10px">See cruise ships and other boats near you, live. It's free: you just need an AISStream.io key (or an AISHub membership).</p>
       <button class="atc-btn" id="shipSetup" style="margin-top:8px" title="Open Settings, Ships, to paste your free AISStream key and turn on live ships">🚢 Set up ship tracking</button>`;
     $('shipSetup').onclick = () => openHome(false).then(() => { showTab('ships'); $('aisIn').focus(); });
     return;
@@ -5326,12 +5361,12 @@ function flapClicks(ms) {
   }
 }
 const flipTimers = new Map(); // board element -> its pending flip timers
-function flipIn(root) {
+function flipIn(root, quiet = false) { // quiet: flip without the clatter (the overhead close-up)
   (flipTimers.get(root) || []).forEach(clearTimeout);
   const timers = []; flipTimers.set(root, timers);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const tiles = [...root.querySelectorAll('.fl')], gap = Math.min(28, 1100 / (tiles.length || 1)), CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  flapClicks(Math.min(1100, tiles.length * gap) + 360);
+  if (!quiet) flapClicks(Math.min(1100, tiles.length * gap) + 360);
   tiles.forEach((t, i) => {
     const end = t.dataset.c, n = 3 + (i % 4);
     t.textContent = ' ';
@@ -5903,11 +5938,14 @@ const TIPS = {
   '#trailStrIn': 'How strong the Flight history lines and the Plane tails look. Lower is fainter.',
   '#trailMinsIn': 'How far back the Flight history lines go. The app remembers up to 3 hours, and starts counting again when it restarts.',
   '#nauticalIn': 'Speeds in knots and distances in nautical miles, as pilots use, instead of mph and miles. Altitudes are always in feet.',
+  '#aishubIn': 'Your AISHub username, if you share your own AIS receiver with AISHub. Leave empty if you are not a member.',
   '#aisIn': 'Your free AISStream.io key for live ship positions. It is stored only on this PC and never sent to the page.',
   '#linesAll': 'Show every cruise line.',
   '#linesNone': 'Hide every cruise line, then tick the ones you want.',
   '#osId': 'The client ID from an API client on your OpenSky account page. Used only as a backup if the main plane feed is down.',
   '#osSecret': 'The client secret that goes with the client ID. It is stored only on this PC.',
+  '#rxIn': 'The address of your own ADS-B receiver (PiAware, dump1090, readsb or tar1090) on your home network. Leave empty to use the internet only.',
+  '#aeroCapIn': 'The most FlightAware AeroAPI requests the app makes in a month. 1,000 fits the free personal allowance.',
   '#aeroIn': 'Your FlightAware AeroAPI key (not a FlightAware website login). It fills in the real route and times on the plane card. It is stored only on this PC.',
   '#faIn': 'Your FlightAware username, if you feed ADS-B data to FlightAware, to show your feeder stats.',
   '#contactIn': 'An email or web page, sent to the photo and plane-data sites as a courtesy so they can reach you if needed. Optional.',
