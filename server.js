@@ -640,7 +640,9 @@ async function localAircraft() {
 }
 // what changes second to second: taken from your receiver when it has a fresher position than the internet
 const RX_LIVE = ['lat', 'lon', 'alt_baro', 'alt_geom', 'gs', 'track', 'baro_rate', 'geom_rate', 'squawk', 'seen_pos', 'seen', 'nav_altitude_mcp', 'nav_qnh', 'emergency', 'rssi'];
+let rxStats = null; // what the last update took from your receiver, for Settings > Feeder > Test receiver
 function mergeLocal(json, loc) {
+  const netCount = json.aircraft.length, st = { at: Date.now(), both: 0, newer: 0, gain: 0, onlyRx: 0, netOnly: 0, total: 0 };
   const byHex = new Map(json.aircraft.map(a => [String(a.hex).toLowerCase(), a]));
   const home = settings.home, netNow = json.now > 1e12 ? json.now / 1000 : json.now || Date.now() / 1000;
   const netLag = Math.max(0, Date.now() / 1000 - netNow); // the internet snapshot is this many seconds old already
@@ -649,11 +651,14 @@ function mergeLocal(json, loc) {
     if (l.lat == null || (l.seen_pos ?? 99) > 15 || !l.hex) continue; // only planes it has a recent position for
     const net = byHex.get(String(l.hex).toLowerCase());
     if (net) {
-      if ((l.seen_pos ?? 0) <= netLag + (net.seen_pos ?? 99)) for (const k of RX_LIVE) if (l[k] != null) net[k] = l[k];
+      st.both++;
+      const ahead = netLag + (net.seen_pos ?? 99) - (l.seen_pos ?? 0); // how many seconds newer your receiver's position is
+      if (ahead >= 0) { st.newer++; st.gain += Math.min(ahead, 60); for (const k of RX_LIVE) if (l[k] != null) net[k] = l[k]; }
       if (!net.flight && l.flight) net.flight = l.flight;
       net.rx = 1; n++;
-    } else if (home && distMi(home, [l.lat, l.lon]) <= PUBLIC_RADIUS_NM * 1.15078) { json.aircraft.push({ ...l, rx: 1 }); n++; }
+    } else if (home && distMi(home, [l.lat, l.lon]) <= PUBLIC_RADIUS_NM * 1.15078) { json.aircraft.push({ ...l, rx: 1 }); n++; st.onlyRx++; }
   }
+  st.netOnly = netCount - st.both; st.total = json.aircraft.length; rxStats = st;
   json.localRx = n; // how many planes your receiver is supplying right now
 }
 
@@ -1659,6 +1664,23 @@ const server = http.createServer(async (req, res) => {
       await loadAirports();
       const q = k => Number(url.searchParams.get(k));
       return send(res, 200, JSON.stringify(airportsNear(q('lat'), q('lon'), Math.min(q('r') || 40, 150))));
+    }
+    if (url.pathname === '/api/rx/test' && req.method === 'POST') { // Settings > Feeder > Test receiver: read it once now and report
+      const b = JSON.parse((await readBody(req)) || '{}');
+      const base = b.addr ? await localRxBase(b.addr) : (settings.localRx || rxFound || '');
+      if (base === null) return send(res, 200, JSON.stringify({ ok: false, error: 'That address is not on your home network' }));
+      if (!base) return send(res, 200, JSON.stringify({ ok: false, error: 'No receiver set or found yet. Enter its address above.' }));
+      const t0 = Date.now(), tries = rxTries(base);
+      let hit = null;
+      for (const u of tries) {
+        try { const r = await get(u, 3000); if (r.status === 200) { const j = JSON.parse(r.body); if (Array.isArray(j.aircraft)) { hit = { u, j }; break; } } } catch (e) {}
+      }
+      if (!hit) return send(res, 200, JSON.stringify({ ok: false, error: `No receiver data at ${base}`, tried: tries }));
+      const pos = hit.j.aircraft.filter(a => a.lat != null && (a.seen_pos ?? 99) < 60), h = settings.home;
+      const far = h && pos.length ? Math.max(...pos.map(a => distMi(h, [a.lat, a.lon]))) / 1.15078 : null;
+      return send(res, 200, JSON.stringify({ ok: true, url: hit.u, ms: Date.now() - t0, total: hit.j.aircraft.length, withPos: pos.length,
+        mlat: pos.filter(a => Array.isArray(a.mlat) && a.mlat.length).length, farthestNm: far, inUse: base === (settings.localRx || rxFound),
+        live: rxStats && Date.now() - rxStats.at < 10000 ? rxStats : null }));
     }
     if (url.pathname === '/api/aero') { // the real flight plan from FlightAware, when the user saved a key
       const id = (url.searchParams.get('ident') || '').trim().toUpperCase();

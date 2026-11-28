@@ -1380,6 +1380,8 @@
         <input id="rxIn" placeholder="Leave empty to find it automatically, or e.g. http://192.168.1.50">
         <label class="chk" title="With no address above, look for a PiAware, adsb.im or similar receiver on your home network every 10 minutes"><input type="checkbox" id="rxAuto"> Find my receiver automatically</label>
         <p class="hint" id="rxMsg" style="margin-top:6px"></p>
+        <div class="row"><button type="button" id="rxTest" title="Read your receiver once now and show what it hears and what the app is taking from it">🧪 Test receiver</button></div>
+        <div class="hint" id="rxTestOut" style="margin-top:6px;line-height:1.6"></div>
         <details class="more">
           <summary>Advanced: photo lookup contact</summary>
           <p class="hint">Planespotters.net asks each app for a contact email or web page. Leave the default unless you have a reason to change it.</p>
@@ -4084,7 +4086,9 @@ async function poll() {
     $('live').className = 'live';
     // public data must credit its source (adsb.fi terms)
     const src = DEMO ? 'Demo data' : `Live via <a href="${attribution?.link || 'https://adsb.fi'}" target="_blank" rel="noopener">${attribution?.name || 'adsb.fi'}</a>`;
-    $('liveTxt').innerHTML = `${src}${rxCount ? ` + your receiver (${rxCount})` : ''} · ${new Date().toLocaleTimeString()}`;
+    $('liveTxt').innerHTML = rxCount && !DEMO
+      ? `<span title="${rxCount} plane${rxCount === 1 ? ' on the map has its position' : 's on the map have their positions'} from your own receiver (updated every second). ${esc(attribution?.name || 'adsb.fi')} adds the planes your antenna can't hear, and tail numbers and types.">Live via your receiver (${rxCount} plane${rxCount === 1 ? '' : 's'}) + <a href="${attribution?.link || 'https://adsb.fi'}" target="_blank" rel="noopener">${attribution?.name || 'adsb.fi'}</a></span> · ${new Date().toLocaleTimeString()}`
+      : `${src} · ${new Date().toLocaleTimeString()}`;
     $('banner').className = 'banner';
   } catch (e) {
     $('live').className = 'live off';
@@ -4461,13 +4465,27 @@ $('osClear').onclick = () => { $('osId').value = $('osSecret').value = ''; osCle
 // Your own receiver: whether the app found it, and how many planes it hears
 function showRx() {
   const st = cfg.localRxStatus || {}, typed = $('rxIn').value.trim(), m = $('rxMsg');
-  m.textContent = !cfg.localRx && st.ok && st.auto && !typed ? `✅ Found automatically at ${st.url.replace(/\/[^/]*\/?data\/aircraft\.json$|\/data\/aircraft\.json$/, '')}: hearing ${st.heard} plane${st.heard === 1 ? '' : 's'} right now.`
+  m.textContent = !cfg.localRx && st.ok && st.auto && !typed ? `✅ In use (found automatically at ${st.url.replace(/\/[^/]*\/?data\/aircraft\.json$|\/data\/aircraft\.json$/, '')}). Your receiver hears ${st.heard} plane${st.heard === 1 ? '' : 's'} right now, and the map uses its positions for the ones near home.`
     : !cfg.localRx ? (typed ? 'Click Save to start reading it. Only addresses on your home network work.' : cfg.localRxAuto !== false ? 'No receiver found yet. The app keeps looking every 10 minutes and uses the internet meanwhile.' : 'Not set: positions come from the internet only.')
     : typed.replace(/\/+$/, '') !== cfg.localRx && 'http://' + typed.replace(/\/+$/, '') !== cfg.localRx ? 'Click Save to switch to this address.'
-    : st.ok ? `✅ Connected: hearing ${st.heard} plane${st.heard === 1 ? '' : 's'} right now.`
+    : st.ok ? `✅ In use. Your receiver hears ${st.heard} plane${st.heard === 1 ? '' : 's'} right now, and the map uses its positions for the ones near home.`
     : st.error ? `⚠ ${st.error}. Check the address, and that the receiver's map page opens in a browser on this PC.` : 'Connecting…';
 }
 $('rxIn').addEventListener('input', showRx);
+$('rxTest').onclick = async () => {
+  const out = $('rxTestOut'), typed = $('rxIn').value.trim();
+  out.textContent = 'Testing…';
+  let r;
+  try { r = await fetch('/api/rx/test', { method: 'POST', body: JSON.stringify({ addr: typed }) }).then(x => x.json()); } catch (e) { r = { ok: false, error: 'The app did not answer' }; }
+  if (!r.ok) { out.innerHTML = `⚠ ${esc(r.error)}${r.tried ? `<br><small>Tried: ${r.tried.map(esc).join(', ')}</small>` : ''}`; return; }
+  const L = r.live, n = v => Number(v).toLocaleString();
+  out.innerHTML = `✅ Your receiver answered in ${n(r.ms)} ms<br><small>${esc(r.url)}</small><br>`
+    + `📡 It hears ${n(r.total)} aircraft, ${n(r.withPos)} with a position${r.mlat ? ` (${n(r.mlat)} by MLAT)` : ''}${r.farthestNm != null ? `; the farthest is ${Math.round(r.farthestNm)} nm from home` : ''}.<br>`
+    + (!r.inUse ? 'Not in use yet: click Save to start using it.'
+      : !L ? 'In use, but no update has finished in the last few seconds. Try again in a moment.'
+      : `🗺 On the map right now: ${n(L.both + L.onlyRx)} planes from your receiver. For ${n(L.newer)} of them its position is newer than adsb.fi's`
+        + `${L.newer ? ` (by ${(L.gain / L.newer).toFixed(1)} s on average)` : ''}, and ${n(L.onlyRx)} only your receiver hears. adsb.fi adds ${n(L.netOnly)} your antenna can't hear, and the tail numbers and types for all of them.`);
+};
 let aeroClear = false;
 function showAero() {
   const el = $('aeroCur'), typed = $('aeroIn').value.trim();
