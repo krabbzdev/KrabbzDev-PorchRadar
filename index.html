@@ -295,7 +295,8 @@
   .leaflet-container { font-family: Inter, system-ui, sans-serif; }
   .map-dim1 { filter: brightness(.7); } .map-dim2 { filter: brightness(.42); } /* Dark, dimmer and Dark, darkest */
   .osm-dim { filter: brightness(.62) saturate(.8); } /* the OpenStreetMap style, dimmed so planes stand out */
-  .plane { transition: transform .9s linear; }
+  /* planes glide between positions in whole-pixel steps (glideTo), not with a CSS transition: text inside a sliding
+     layer gets drawn between pixels and goes blurry */
   .plane svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.8)); scale: var(--map-icon, 1); }
   .plane.out svg { scale: calc(.72 * var(--map-icon, 1)); }
   /* ⚙ map settings (text and icon size): the tags move out with a bigger icon */
@@ -418,9 +419,16 @@
   .to-body { display: grid; grid-template-columns: clamp(300px, 22vw, 420px) 1fr 400px; min-height: 0; } /* the numbers on the left, the map in the middle, who it is (and the dials) on the right */
   .to-left { border-left: 0 !important; border-right: 1px solid var(--line); }
   .to-right { display: flex; flex-direction: column; }
-  .to-right .to-photo { height: clamp(150px, 20vh, 230px); }
-  .to-right > * { flex-shrink: 0; } /* the photo keeps its height; the column scrolls instead */
-  .to-right .to-inst { margin: auto 0 0; border-radius: 0; border: 0; border-top: 1px solid #ffb00026; background: #000; padding: 14px 8px 12px; } /* the dials sit at the bottom of the right column */
+  .to-right .to-photo { height: clamp(130px, 17vh, 210px); }
+  .to-right > * { flex-shrink: 0; }
+  .to-right .to-main { padding: 12px 18px; } /* the photo keeps its height; the column scrolls instead */
+  .to-right .to-inst { margin: auto 0 0; border-radius: 0; border: 0; border-top: 1px solid #ffb00026; background: #000; padding: 10px 16px 8px; grid-template-columns: 1fr 1fr; gap: 2px 16px; } /* the dials sit at the bottom of the right column */
+  .to-right .to-inst svg { max-width: min(120px, 12.5vh); }
+  .to-right .to-inst figure:first-child { grid-column: 1 / -1; } /* speed: the big one on top, heading and altitude side by side below */
+  .to-right .to-inst figure:first-child svg { max-width: min(165px, 16.5vh); }
+  .to-right .to-inst figcaption { font-size: 12px; }
+  .to-right .to-inst figcaption b { font-size: 17px; }
+  .to-right .to-inst figure:first-child figcaption b { font-size: 21px; }
   .to-mapwrap { position: relative; min-height: 0; }
   #toMap { position: absolute; inset: 0; background: var(--map-bg); }
   /* the Flight Wall's route line, along the bottom of the map */
@@ -774,6 +782,11 @@
   .ctl-l { display: none; } /* the slider's tooltip says what it is: room for the search box */ /* in the top bar, between the name and the buttons */
   .jump-box input { width: 100%; font: 13px Inter, sans-serif; color: var(--text); background: color-mix(in srgb, var(--panel) 95%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
   .jump-box input:focus { outline: none; border-color: var(--accent); }
+  /* the search box stands out: white on the dark themes, orange on Daylight */
+  .jump-box input { background: #fff; color: #0b1020; border-color: #fff; }
+  .jump-box input::placeholder { color: #4a5568; }
+  :root[data-theme="daylight"] .jump-box input { background: #ff9f1c; color: #1a1000; border-color: #e08400; }
+  :root[data-theme="daylight"] .jump-box input::placeholder { color: #3d2600; }
   .jump-results { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
   .jump-results:empty { display: none; }
   .jump-results { position: absolute; top: 100%; left: 0; width: 100%; min-width: 280px; z-index: 2000; max-height: calc(60vh / var(--ui)); overflow-y: auto; }
@@ -1280,6 +1293,13 @@
         </select>
       </div>
       <div class="place">
+        <h4>🗺 Start zoom</h4>
+        <p class="hint">How close the map starts, and where clicking the zoom % beside + and − takes it back to. 100% shows your whole Tracker Radius; 400% is four times closer.</p>
+        <select id="startZoom" data-pref="Start zoom" data-pref-group="Display">
+          <option value="0">100% (whole radius)</option><option value="1">200%</option><option value="2">400%</option><option value="3">800%</option>
+        </select>
+      </div>
+      <div class="place">
         <h4>🎨 Theme</h4>
         <p class="hint">The colours of the dashboard. Changes right away. Daylight also switches the map to the Light style (and the others back to Dark) when the map is on one of those two; other map styles stay as you set them.</p>
         <select id="themeSel" data-pref="Theme" data-pref-group="Display">
@@ -1590,10 +1610,13 @@ const setBigStats = on => { document.body.classList.toggle('big-stats', on); sav
 setBigStats(load('skyBigStats', true));
 $('bigStats').addEventListener('change', e => { setBigStats(e.target.checked); map.invalidateSize(); }); // the map's box changed height
 let uiScale = load('skyUiScale', 1);
+let DEFAULT_ZOOM_STEPS = load('skyStartZoom', 0); // zoom steps past the view that fits the whole Tracker Radius (Settings > Look > Start zoom)
 // --ui lets the CSS divide window-relative sizes (vh/vw) by the zoom, so the page still fills the window
 const applyUiScale = () => { const r = document.documentElement; r.style.zoom = uiScale; r.style.setProperty('--ui', uiScale); };
 applyUiScale();
 $('uiScale').value = String(uiScale);
+$('startZoom').value = String(DEFAULT_ZOOM_STEPS);
+$('startZoom').addEventListener('change', e => { DEFAULT_ZOOM_STEPS = +e.target.value; save('skyStartZoom', DEFAULT_ZOOM_STEPS); fitRadius(); });
 $('uiScale').addEventListener('change', e => {
   uiScale = +e.target.value; save('skyUiScale', uiScale);
   applyUiScale();
@@ -2477,7 +2500,6 @@ map.on('zoomend', drawAirports);
 $('showApts').addEventListener('change', e => { showApts = e.target.checked; save('skyShowApts', showApts); drawAirports(); });
 
 const radiusBounds = () => L.latLng(home).toBounds(radius * MI * 2.2);
-const DEFAULT_ZOOM_STEPS = 0; // start at 100%: the view that fits the whole Tracker Radius
 // On a computer the side panels float over the map: the circle is fitted and centered in the space between them.
 function sidePads() {
   if (!matchMedia('(min-width: 961px)').matches) return [0, 0];
@@ -2498,7 +2520,7 @@ function fitRadius() {
 const zoomPct = L.control({ position: 'topleft' });
 zoomPct.onAdd = () => {
   const el = L.DomUtil.create('div', 'leaflet-bar zoom-pct');
-  el.title = 'Zoom level (100% shows your whole Tracker Radius). Click to go back to the default, 100%.';
+  el.title = 'Zoom level (100% shows your whole Tracker Radius). Click to go back to your start zoom (Settings, Look).';
   L.DomEvent.disableClickPropagation(el);
   el.onclick = fitRadius;
   return el;
@@ -2512,7 +2534,7 @@ function showZoomPct() {
   // past the FAA chart's sharpest zoom it's stretched (and blurry): say so
   const chartMax = chartLayer ? chartLayer.options.maxNativeZoom + 1 : null, over = chartMax != null && map.getZoom() > chartMax;
   el.classList.toggle('chart-over', over);
-  el.title = over ? `The chart is sharpest at ${Math.round(2 ** (chartMax - baseZoom()) * 100)}% or less: zoom out for a clearer chart (click to go back to 100%)` : 'Zoom level (100% shows your whole Tracker Radius). Click to go back to the default, 100%.';
+  el.title = over ? `The chart is sharpest at ${Math.round(2 ** (chartMax - baseZoom()) * 100)}% or less: zoom out for a clearer chart (click to go back to 100%)` : 'Zoom level (100% shows your whole Tracker Radius). Click to go back to your start zoom (Settings, Look).';
 }
 map.on('zoomend', showZoomPct);
 showZoomPct();
@@ -2555,6 +2577,31 @@ const SPECIAL = {
   emergency:   { color: '#ff5d73', tag: 'SOS', label: 'EMERGENCY', icon: '🚨' },
 };
 
+// Glide a marker to a new position over 0.9 s, one whole-pixel step per frame, so labels stay sharp while planes move.
+// Big jumps (a plane coming back after a gap) and reduced-motion settings just snap.
+const glides = new Map(); // marker -> { from: [lat, lon], to: [lat, lon], t0 }
+let glideRaf = 0, glideBackup = 0;
+const glideAt = (g, now) => { const k = Math.min(1, (now - g.t0) / 900); return [g.from[0] + (g.to[0] - g.from[0]) * k, g.from[1] + (g.to[1] - g.from[1]) * k, k]; };
+function glideTo(m, to) {
+  const now = performance.now(), cur = glides.get(m), ll = m.getLatLng();
+  const from = cur ? glideAt(cur, now).slice(0, 2) : ll ? [ll.lat, ll.lng] : to;
+  if (!ll || matchMedia('(prefers-reduced-motion: reduce)').matches || distMi(from, to) > 2) { glides.delete(m); m.setLatLng(to); return; }
+  glides.set(m, { from, to, t0: now });
+  if (!glideRaf) glideRaf = requestAnimationFrame(glideStep);
+  clearTimeout(glideBackup); glideBackup = setTimeout(glideStep, 950); // a hidden window draws no frames: still land on time
+}
+function glideStep() {
+  cancelAnimationFrame(glideRaf); glideRaf = 0;
+  const now = performance.now(); // the same clock glideTo starts with (a frame's own timestamp can lag behind it)
+  for (const [m, g] of glides) {
+    if (!m._map) { glides.delete(m); continue; }
+    if (m._map._animatingZoom) continue; // Leaflet is moving it for the zoom; carry on afterwards
+    const [lat, lon, k] = glideAt(g, now);
+    m.setLatLng([lat, lon]);
+    if (k >= 1) glides.delete(m);
+  }
+  if (glides.size && !glideRaf) glideRaf = requestAnimationFrame(glideStep);
+}
 function planeIcon(a, inside) {
   const sp = specialOf(a), fav = isHot(a);
   // special aircraft and your favorites stay visible (and in colour) even outside the radius
@@ -2838,7 +2885,7 @@ function update(list) {
           e.tooltip.update();
         });
       } else {
-        t.marker.setLatLng([a.lat, a.lon]).setIcon(planeIcon(a, a.inside));
+        t.marker.setIcon(planeIcon(a, a.inside)); glideTo(t.marker, [a.lat, a.lon]);
         if (!planeLayer.hasLayer(t.marker)) planeLayer.addLayer(t.marker);
         if (t.marker.isTooltipOpen()) t.marker.setTooltipContent(planeTip(a)); // keep an open card live
       }
@@ -3001,9 +3048,9 @@ function openTakeover(a, manual = false) {
   $('takeover').classList.add('show');
   if (!toMap) {
     toMap = L.map('toMap', { zoomControl: true, attributionControl: false, scrollWheelZoom: false });
-    // satellite pictures, with place names and roads on top
-    esriTiles('World_Imagery', { maxZoom: 18, maxNativeZoom: 17 }).addTo(toMap);
-    esriTiles('Reference/World_Boundaries_and_Places', { maxZoom: 18, maxNativeZoom: 17, pane: 'shadowPane' }).addTo(toMap);
+    // a plain dark map (like the Flight Wall's), so the plane, its trail and labels stand out; place names on top
+    esriTiles('Canvas/World_Dark_Gray_Base', { maxZoom: 18, maxNativeZoom: 16 }).addTo(toMap);
+    esriTiles('Canvas/World_Dark_Gray_Reference', { maxZoom: 18, maxNativeZoom: 16, pane: 'shadowPane' }).addTo(toMap);
     toLayers = L.layerGroup().addTo(toMap);
   }
   setTimeout(() => { toMap.invalidateSize(); drawTakeover(a); }, 50);
@@ -3436,10 +3483,8 @@ function drawTakeover(a) {
       <div class="to-reg">${reg ? tailLink(a.hex, reg, reg) : a.hex.toUpperCase()}${a.flight && a.flight !== reg ? `<small>${esc(a.flight)}</small>` : ''}</div>
       ${sp ? `<div style="margin-top:8px"><span class="badge sp" style="--bc:${SPECIAL[sp].color};margin:0">${sp === 'emergency' ? emergencyOf(a) : SPECIAL[sp].label}</span></div>` : ''}
       <div class="to-kv">
-        <span>Aircraft</span><span><b>${brandOf(a)}</b> ${modelOnly(a)}</span>
         ${ownerOf(a) ? `<span>Owner</span><span>${esc(ownerOf(a))}</span>` : ''}
         ${rp.from ? `<span>${rp.guessed ? 'Departed' : 'From'}</span><span>${rp.from}</span>` : ''}
-        <span>${rp.guessed ? 'Heading for' : 'To'}</span><span>${rp.to || 'unknown'}${rp.to && rp.guessed ? ' (likely)' : ''}</span>
       </div>
       <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">${adsbxBtn(a.hex, a.flight || reg, '🌐 View on ADS-B Exchange', 'big')}${shareBtn(a.hex, 'big')}</div>
       ${toNearby(a)}
@@ -3557,7 +3602,7 @@ function toHistory(a) {
 }
 // The next closest planes; a click switches the close-up to that one.
 function toNearby(a) {
-  const near = current.filter(b => b.hex !== a.hex && b.dist != null && b.alt !== 'ground').sort((x, y) => x.dist - y.dist).slice(0, 3);
+  const near = current.filter(b => b.hex !== a.hex && b.dist != null && b.alt !== 'ground').sort((x, y) => x.dist - y.dist).slice(0, 2);
   if (!near.length) return '';
   return `<h5 class="to-h">Also nearby now</h5><div class="to-near">${near.map(b => `<button type="button" data-to-hex="${b.hex}" title="Show ${esc(b.flight || b.reg || b.hex)} in this close-up">
     <b>${esc(b.flight || b.reg || b.hex.toUpperCase())}</b><span>${esc(modelOf(b) || b.type || '')}</span><em>${distTxt(b.dist, 1)} ${compass(b.brg)} · ${esc(fmtAlt(b.alt))}</em></button>`).join('')}</div>`;
@@ -4957,7 +5002,7 @@ async function pollExplore() {
         setTimeout(() => clearInterval(t), 15000);
       });
       exploreMarkers.set(a.hex, m);
-    } else m.setLatLng([a.lat, a.lon]).setIcon(planeIcon(a, true));
+    } else { m.setIcon(planeIcon(a, true)); glideTo(m, [a.lat, a.lon]); }
     let tr = exploreTrails.get(a.hex);
     if (!tr) exploreTrails.set(a.hex, tr = { pts: [], line: L.polyline([], { weight: 2, opacity: .55, interactive: false }).addTo(exploreLayer) });
     const last = tr.pts[tr.pts.length - 1];
@@ -5347,6 +5392,8 @@ function wallPlanes() {
 const hm24 = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }; // military time
 // The path of the flight: a curve from the departure airport to the destination, solid where the plane has been, dotted
 // where it is going, with the plane where it really is along the way. Without a known route there is no line.
+// " · about 1 h 15 min" to the destination at the plane's current speed (a rough guide: it slows down to land)
+const etaTxt = (mi, kt) => { if (!(kt > 40) || !(mi > 0)) return ''; const m = Math.round(mi / (kt * 1.15078) * 60); return ' · about ' + (m < 1 ? 'a minute' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')); };
 function wallPath(a) {
   const { from, to, guessed } = routeEnds(a), here = [a.lat, a.lon];
   if (!from && !to) return '';
@@ -5364,7 +5411,7 @@ function wallPath(a) {
     <circle cx="40" cy="100" r="9" fill="#ffb000"/><circle cx="960" cy="100" r="9" fill="${to ? '#8fd3ff' : '#444'}"/>
     <g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="M20 0 L-14 -13 L-7 0 L-14 13Z" fill="#fff"/></g>
     ${lbl(from, 'start', 40)}${lbl(to, 'end', 960)}
-    ${to ? `<text x="500" y="126" text-anchor="middle" font-size="20" fill="#8fd3ff">${esc(distTxt(distMi(here, to.pos), 0))} to go${guessed ? ' (likely)' : ''}</text>` : ''}
+    ${to ? `<text x="500" y="126" text-anchor="middle" font-size="20" fill="#8fd3ff">${esc(distTxt(distMi(here, to.pos), 0))} to go${etaTxt(distMi(here, to.pos), a.gs)}${guessed ? ' (likely)' : ''}</text>` : ''}
   </svg></div>`;
 }
 // Text as split-flap tiles: one dark tile per letter (words wrap together). flipIn() makes them flip into place.
@@ -5954,6 +6001,7 @@ const TIPS = {
   '#sayIn': 'The sentence spoken for each plane overhead. Words in {braces}, like {airline} or {altitude}, are filled in for each plane; any the app does not know are left out.',
   '#voiceTest': 'Say the sentence now with the chosen voice, using an example plane.',
   '#sayReset': 'Put the spoken sentence back to the standard one.',
+  '#startZoom': 'How close the map starts, and where clicking the zoom % takes it back to.',
   '#uiScale': 'Make everything on the page bigger or smaller. Changes right away.',
   '#themeSel': 'The colors of the dashboard: Midnight, Daylight, Radar, Dusk or Soft Midnight. Changes right away.',
   '#sweepStrIn': 'How strong the turning radar beam looks when Radar sweep is on in Map Options. Lower is fainter.',
