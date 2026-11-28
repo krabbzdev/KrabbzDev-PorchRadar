@@ -1301,6 +1301,13 @@
         </select>
       </div>
       <div class="place">
+        <h4>🎞 Plane movement</h4>
+        <p class="hint">If moving planes are uncomfortable to watch, turn off the glide (planes then stay still and step to each new spot) or update the map less often.</p>
+        <div class="row" style="align-items:center"><input type="range" id="refreshIn" data-pref="Map updates every" data-pref-group="Display" data-pref-unit=" s" min="1" max="10" step="1" aria-label="Map updates every so many seconds"><b id="refreshVal" style="min-width:110px;text-align:right;font-family:var(--mono)"></b></div>
+        <label class="chk" title="Planes slide smoothly to each new position. Off: they stay still between updates and step to the new spot."><input type="checkbox" id="smoothIn" data-pref="Smooth plane movement" data-pref-group="Display"> Glide planes smoothly between updates</label>
+        <p class="hint">1 second only helps with your own receiver; the internet feed changes about every 4 seconds. The overhead close-up always updates every second.</p>
+      </div>
+      <div class="place">
         <h4>🎨 Theme</h4>
         <p class="hint">The colours of the dashboard. Changes right away. Daylight also switches the map to the Light style (and the others back to Dark) when the map is on one of those two; other map styles stay as you set them.</p>
         <select id="themeSel" data-pref="Theme" data-pref-group="Display">
@@ -1611,11 +1618,17 @@ const setBigStats = on => { document.body.classList.toggle('big-stats', on); sav
 setBigStats(load('skyBigStats', true));
 $('bigStats').addEventListener('change', e => { setBigStats(e.target.checked); map.invalidateSize(); }); // the map's box changed height
 let uiScale = load('skyUiScale', 1);
+let refreshSecs = load('skyRefresh', 2), smoothMove = load('skySmooth', true); // Settings > Look > Plane movement
 let DEFAULT_ZOOM_STEPS = load('skyStartZoom', 0); // zoom steps past the view that fits the whole Tracker Radius (Settings > Look > Start zoom)
 // --ui lets the CSS divide window-relative sizes (vh/vw) by the zoom, so the page still fills the window
 const applyUiScale = () => { const r = document.documentElement; r.style.zoom = uiScale; r.style.setProperty('--ui', uiScale); };
 applyUiScale();
 $('uiScale').value = String(uiScale);
+$('refreshIn').value = refreshSecs; $('smoothIn').checked = smoothMove;
+const showRefresh = () => { $('refreshVal').textContent = `every ${refreshSecs} s`; };
+showRefresh();
+$('refreshIn').addEventListener('input', e => { refreshSecs = +e.target.value; save('skyRefresh', refreshSecs); showRefresh(); });
+$('smoothIn').addEventListener('change', e => { smoothMove = e.target.checked; save('skySmooth', smoothMove); });
 $('startZoom').value = String(DEFAULT_ZOOM_STEPS);
 $('startZoom').addEventListener('change', e => { DEFAULT_ZOOM_STEPS = +e.target.value; save('skyStartZoom', DEFAULT_ZOOM_STEPS); fitRadius(); });
 $('uiScale').addEventListener('change', e => {
@@ -2586,7 +2599,7 @@ const glideAt = (g, now) => { const k = Math.min(1, (now - g.t0) / 900); return 
 function glideTo(m, to) {
   const now = performance.now(), cur = glides.get(m), ll = m.getLatLng();
   const from = cur ? glideAt(cur, now).slice(0, 2) : ll ? [ll.lat, ll.lng] : to;
-  if (!ll || matchMedia('(prefers-reduced-motion: reduce)').matches || distMi(from, to) > 2) { glides.delete(m); m.setLatLng(to); return; }
+  if (!ll || !smoothMove || matchMedia('(prefers-reduced-motion: reduce)').matches || distMi(from, to) > 2) { glides.delete(m); m.setLatLng(to); return; }
   glides.set(m, { from, to, t0: now });
   if (!glideRaf) glideRaf = requestAnimationFrame(glideStep);
   clearTimeout(glideBackup); glideBackup = setTimeout(glideStep, 950); // a hidden window draws no frames: still land on time
@@ -4156,7 +4169,8 @@ async function init() {
   drawHome(); fitRadius(); loadAirports(); drawPois();
   if (!home && !DEMO) openHome(true, true); // first run ever: ask for the home address
   // every second when your own receiver is set (it updates that often), else every 2 seconds
-  (async function loop() { await poll(); setTimeout(loop, rxCount ? 1000 : 2000); })();
+  // Settings > Look > Plane movement sets the pace; the overhead close-up always updates as fast as it can (every second)
+  (async function loop() { await poll(); setTimeout(loop, toHex ? 1000 : refreshSecs * 1000); })();
   pollFa(); setInterval(pollFa, 10 * 60000);
   pollLog(); setInterval(pollLog, 30000);
   checkVersion(); setInterval(checkVersion, 60000);
@@ -6002,6 +6016,8 @@ const TIPS = {
   '#sayIn': 'The sentence spoken for each plane overhead. Words in {braces}, like {airline} or {altitude}, are filled in for each plane; any the app does not know are left out.',
   '#voiceTest': 'Say the sentence now with the chosen voice, using an example plane.',
   '#sayReset': 'Put the spoken sentence back to the standard one.',
+  '#refreshIn': 'How often the map shows new plane positions, from every second to every 10 seconds.',
+  '#smoothIn': 'Glide planes between updates. Off: planes stay still and step to each new spot.',
   '#startZoom': 'How close the map starts, and where clicking the zoom % takes it back to.',
   '#uiScale': 'Make everything on the page bigger or smaller. Changes right away.',
   '#themeSel': 'The colors of the dashboard: Midnight, Daylight, Radar, Dusk or Soft Midnight. Changes right away.',
