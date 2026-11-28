@@ -561,9 +561,10 @@ async function openskyAircraft(c) {
   osLast = { at: now, json };
   return json;
 }
+const FEED_MS = 2000; // how often the home feed asks adsb.fi for new positions
 async function fetchAircraft() {
-  // stay well under the 1/sec limit: at most one request every 5 s, shared by everyone viewing
-  if (!lastPublic || Date.now() - lastPublic.at >= 5000) {
+  // under the 1/sec limit: at most one request every 2 s, shared by everyone viewing (a 429 falls through to adsb.lol)
+  if (!lastPublic || Date.now() - lastPublic.at >= FEED_MS) {
     const c = settings.home;
     if (!c) throw new Error('Set your home location (Settings) so we know where to look');
     let json;
@@ -643,18 +644,19 @@ async function refreshAircraft() {
       const seen = planesSeen[String(a.hex).toLowerCase()];
       if (seen && !f.counted) { f.counted = true; seen.n = (seen.n || 0) + 1; }
       if (seen && seen.n) a.vis = seen.n;
+      if (seen && seen.prev) a.vprev = seen.prev; // when it was last here before this visit
     }
     a.first_seen = f.first;
     const pa = paDb.get(String(a.hex).toLowerCase().replace('~', '')); if (pa) a.pa = pa; // on the plane-alert list
     if (f.nw) a.nw = 1; // not seen here in the last 30 days (planes-last-seen.json)
     a.first_pos = f.pos;
-    // flight path for the tail-number panel: a point (with its speed) every 5 seconds. The 3-hour log behind the map trails
+    // flight path for the tail-number panel: a point (with its speed) for every feed update (adsb.fi refreshes about every 4 s). The 3-hour log behind the map trails
     // and replay keeps its old pace, a point every ~20 s or ~0.2 mi, so it doesn't grow four times over.
     if (a.lat != null && (a.seen_pos ?? 0) < 60) {
       let h = trackHist.get(a.hex);
       if (!h) trackHist.set(a.hex, h = []);
       const last = h[h.length - 1];
-      if (!last || now - last[3] >= 5000) {
+      if (!last || now - last[3] >= 3000) {
         const pt = [+a.lat.toFixed(5), +a.lon.toFixed(5), a.alt_baro ?? null, now, a.gs != null ? Math.round(a.gs) : null];
         h.push(pt);
         if (h.length > 4000) h.shift();
@@ -686,7 +688,7 @@ let areaCache = null, areaLast = 0;
 async function areaAircraft(lat, lon, nm) {
   const key = `${lat.toFixed(1)},${lon.toFixed(1)},${nm}`;
   if (areaCache && areaCache.key === key && Date.now() - areaCache.at < 5000) return areaCache.data;
-  // adsb.fi allows one request a second: the home feed uses one every 5 s, exploring at most one every 3 s
+  // adsb.fi allows one request a second: the home feed uses one every 2 s, exploring at most one every 3 s
   const wait = 3000 - (Date.now() - areaLast);
   if (wait > 0) {
     if (areaCache && areaCache.key === key) return areaCache.data;
@@ -716,7 +718,7 @@ function rememberPlane(a, now) {
   if (a.lat == null || (a.seen_pos ?? 0) > 60 || !/^[0-9a-f]{6}$/i.test(a.hex || '')) return;
   const hex = a.hex.toLowerCase(), old = planesSeen[hex] || {};
   planesSeen[hex] = { reg: a.r || old.reg || '', flight: (a.flight || '').trim() || old.flight || '', type: a.t || old.type || '', desc: a.desc || old.desc || '',
-    n: old.n || 0, owner: a.ownOp || old.owner || '', lat: +a.lat.toFixed(4), lon: +a.lon.toFixed(4), alt: a.alt_baro ?? null, gs: a.gs ?? null, track: a.track ?? null,
+    n: old.n || 0, prev: old.seen && now - old.seen > 10 * 60000 ? old.seen : (old.prev || 0), owner: a.ownOp || old.owner || '', lat: +a.lat.toFixed(4), lon: +a.lon.toFixed(4), alt: a.alt_baro ?? null, gs: a.gs ?? null, track: a.track ?? null,
     seen: now - Math.round((a.seen_pos || 0) * 1000) };
   planesSeenDirty = true;
 }
@@ -1395,7 +1397,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, '{"ok":true}');
     }
     if (url.pathname === '/api/aircraft') {
-      if (!latest || Date.now() - latest.at > 5000) await refreshAircraft();
+      if (!latest || Date.now() - latest.at > FEED_MS) await refreshAircraft();
       return send(res, 200, latest.body);
     }
     if (url.pathname === '/api/shipinfo') {

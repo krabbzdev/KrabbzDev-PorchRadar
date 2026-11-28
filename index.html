@@ -366,11 +366,11 @@
   #wall .w-photo small { display: block; font-size: clamp(10px, 1.1vw, 18px); color: #ffb00099; margin-top: .6vh; text-transform: none; }
   @media (max-width: 800px) { #wall .w-main { flex-direction: column; } #wall .w-photo { flex: none; max-width: 100%; } }
   /* the split-flap look: every letter is a dark tile with a centre line, and flips when a new plane comes up */
-  #wall .fw { display: inline-flex; flex-wrap: wrap; gap: .45em; }
-  #wall .fwd { display: inline-flex; gap: .06em; }
-  #wall .fl { font-style: normal; display: inline-block; position: relative; width: .68em; height: 1.14em; line-height: 1.14em; text-align: center; background: #1b1b1b; border-radius: .08em; overflow: hidden; }
-  #wall .fl::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: #000; }
-  #wall .fl.flap { animation: wallFlap .06s linear; }
+  :is(#wall, #takeover) .fw { display: inline-flex; flex-wrap: wrap; gap: .45em; }
+  :is(#wall, #takeover) .fwd { display: inline-flex; gap: .06em; }
+  :is(#wall, #takeover) .fl { font-style: normal; display: inline-block; position: relative; width: .68em; height: 1.14em; line-height: 1.14em; text-align: center; background: #1b1b1b; border-radius: .08em; overflow: hidden; }
+  :is(#wall, #takeover) .fl::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: #000; }
+  :is(#wall, #takeover) .fl.flap { animation: wallFlap .06s linear; }
   @keyframes wallFlap { 0% { transform: scaleY(1); } 50% { transform: scaleY(.15); } 100% { transform: scaleY(1); } }
   #wall .w-bottom { display: flex; gap: 3vw; align-items: center; }
   #wall .w-bottom #wPath { flex: 1; min-width: 0; }
@@ -392,25 +392,74 @@
   #takeover { position: fixed; inset: 0; z-index: 3000; background: var(--bg); display: none; grid-template-rows: auto 1fr; animation: toIn .35s ease-out; }
   #takeover.show { display: grid; }
   @keyframes toIn { from { opacity: 0; transform: scale(1.02); } }
-  .to-bar { display: flex; align-items: center; gap: 14px; padding: 12px 20px; background: linear-gradient(90deg, rgba(255,93,115,.3), rgba(255,181,71,.15)); border-bottom: 1px solid rgba(255,93,115,.5); }
-  .to-bar .lbl { display: flex; align-items: center; gap: 10px; font: 800 18px Inter, sans-serif; letter-spacing: 2px; text-transform: uppercase; }
-  .to-bar .lbl i { width: 12px; height: 12px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 12px var(--hot); animation: blink 1s infinite; }
-  .to-bar .hint { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
-  .to-bar-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 14px; border-left: 1px solid rgba(255,255,255,.2); }
-  .to-bar-info .l1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .to-bar-info .l1 b { font-family: var(--mono); font-size: 17px; }
-  .to-bar-info .route { font-size: 17px; font-weight: 600; color: #fff; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .to-bar-info .route em { font-style: normal; color: var(--warn); font-weight: 700; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; margin-right: 4px; }
-  .to-bar-info .route.none { color: var(--muted); font-weight: 400; font-size: 14px; }
-  @media (max-width: 960px) { .to-bar { flex-wrap: wrap; } .to-bar .hint { display: none; } .to-bar-info { border-left: 0; padding-left: 0; flex-basis: 100%; order: 3; } }
-  .to-body { display: grid; grid-template-columns: clamp(300px, 26vw, 500px) 1fr 400px; min-height: 0; } /* the dials and numbers on the left, the map in the middle, who it is on the right */
+  /* the close-up's header is a departure board, like the Flight Wall: logo, flight and route in split-flap tiles, and where it stands */
+  .to-bar { display: flex; align-items: center; gap: 24px; padding: 14px 20px 12px; background: #000; border-bottom: 2px solid #ffb000; color: #fff; }
+  .to-bar .lbl { display: flex; flex-direction: column; gap: 6px; color: #ffb000; flex: none; }
+  .to-bar .lbl b { display: flex; align-items: center; gap: 8px; font: 800 13px Inter, sans-serif; letter-spacing: .18em; text-transform: uppercase; }
+  .to-bar .lbl i { width: 10px; height: 10px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 10px var(--hot); animation: blink 1s infinite; }
+  .to-bar .lbl small { font: 600 11px Inter, sans-serif; letter-spacing: .08em; color: #ffb00099; }
+  .to-bar-info { display: flex; align-items: center; gap: 22px; min-width: 0; flex: 1; }
+  .to-logo { width: 72px; height: 72px; flex: none; border-radius: 12px; background: #fff; color: #033C74; display: grid; place-items: center; overflow: hidden; font: 900 22px Inter, sans-serif; }
+  .to-logo img { width: 86%; height: 86%; object-fit: contain; }
+  .to-flt { font: 800 clamp(26px, 2.6vw, 46px) var(--mono); color: #ffb000; line-height: 1; }
+  .to-brd-sub { margin-top: 8px; font-size: 15px; color: #ffffffd9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .to-brd-sub em { font-style: normal; color: #7dff9a; }
+  .to-brd-route { font: 800 clamp(26px, 2.6vw, 46px) var(--mono); color: #fff; display: flex; align-items: center; gap: .3em; line-height: 1; }
+  .to-brd-route .ar { color: #ffb000; }
+  .to-brd-cities { margin-top: 8px; font-size: 15px; color: #8fd3ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .to-brd-cities small { color: #8fd3ff99; }
+  .to-brd-none { font-size: 15px; color: #ffffff88; }
+  .to-status { flex: none; padding: 7px 18px; border-radius: 999px; border: 2px solid #ffb000; color: #ffb000; font: 800 17px Inter, sans-serif; letter-spacing: .06em; text-align: center; text-transform: uppercase; }
+  .to-status small { display: block; font: 600 11px Inter, sans-serif; letter-spacing: 0; text-transform: none; color: #ffb000bb; margin-top: 2px; }
+  .to-status:empty { display: none; }
+  #toClose { flex: none; background: #1a1200; color: #ffb000; border: 1px solid #ffb00066; border-radius: 10px; padding: 9px 15px; font: 600 14px Inter, sans-serif; cursor: pointer; }
+  @media (max-width: 960px) { .to-bar { flex-wrap: wrap; gap: 12px; } .to-bar .lbl small { display: none; } .to-bar-info { flex-basis: 100%; order: 3; flex-wrap: wrap; gap: 12px; } .to-logo { width: 52px; height: 52px; } }
+  .to-body { display: grid; grid-template-columns: clamp(300px, 22vw, 420px) 1fr 400px; min-height: 0; } /* the numbers on the left, the map in the middle, who it is (and the dials) on the right */
   .to-left { border-left: 0 !important; border-right: 1px solid var(--line); }
-  .to-left .to-main { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
-  .to-left .to-inst { margin-top: auto; padding-top: 14px; } /* the dials sit at the bottom of the left column, as big as it is wide */
-  .to-left .to-inst { padding: 14px 4px 10px; gap: 2px; }
-  .to-left .to-inst svg { max-width: none; }
-  .to-left .to-grid { margin-bottom: 14px; }
-  #toMap { min-height: 0; background: var(--map-bg); }
+  .to-right { display: flex; flex-direction: column; }
+  .to-right .to-photo { height: clamp(160px, 22vh, 240px); }
+  .to-right > * { flex-shrink: 0; } /* the photo keeps its height; the column scrolls instead */
+  .to-right .to-inst { margin: auto 0 0; border-radius: 0; border: 0; border-top: 1px solid #ffb00026; background: #000; padding: 14px 8px 12px; } /* the dials sit at the bottom of the right column */
+  .to-mapwrap { position: relative; min-height: 0; }
+  #toMap { position: absolute; inset: 0; background: var(--map-bg); }
+  /* the Flight Wall's route line, along the bottom of the map */
+  .to-pathbar { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 500; background: #000000cc; backdrop-filter: blur(6px); border: 1px solid #ffb00040; border-radius: 14px; padding: 6px 20px 2px; pointer-events: none; }
+  .to-pathbar:empty { display: none; }
+  .to-pathbar svg { width: 100%; height: clamp(60px, 11vh, 110px); display: block; }
+  /* the Flight Wall's numbers strip, stacked two across */
+  .to-strip2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+  .to-strip2 > div { min-width: 0; }
+  .to-strip2 em { display: flex; align-items: center; gap: 4px; font: 700 12px Inter, sans-serif; font-style: normal; letter-spacing: .15em; text-transform: uppercase; color: #ffb000; }
+  .to-strip2 b { display: block; font: 800 clamp(22px, 1.7vw, 30px) var(--mono); color: #fff; line-height: 1.15; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .to-strip2 b small { font-size: .5em; color: #ffffffaa; }
+  .to-strip2 span { display: block; font-size: 13px; color: #8fd3ff; margin-top: 2px; }
+  .to-strip2 > div:has(> .info-txt:not([hidden])) { grid-column: 1 / -1; }
+  /* the whole close-up wears the Flight Wall's black and amber, whatever the theme */
+  #takeover { background: #000; color: #fff; }
+  #takeover .to-info { background: #000; border-color: #ffb00026; }
+  #takeover .to-h { color: #ffb000; letter-spacing: .15em; }
+  #takeover .to-tbl th, #takeover .to-size .sz span { color: #ffffff88; }
+  #takeover .to-size .sz i { background: #ffb000; }
+  #takeover .to-size .sz i.bus { background: #8fd3ff; }
+  #takeover .to-left .to-main > .to-h:first-of-type { padding-top: 18px; border-top: 1px solid #ffb00026; }
+  .to-reg { font: 800 30px var(--mono); color: #ffb000; }
+  .to-sky { display: flex; align-items: center; gap: 16px; }
+  .to-sky svg { width: 110px; height: 110px; flex: none; }
+  .to-sky b { display: block; font: 800 24px var(--mono); color: #fff; }
+  .to-sky span { display: block; font-size: 14px; color: #8fd3ff; margin-top: 4px; }
+  .to-graph svg { width: 100%; height: 80px; display: block; }
+  .to-legend { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; margin-top: 4px; }
+  .to-legend .alt { color: #ffb000; } .to-legend .spd { color: #8fd3ff; }
+  .to-near { display: flex; flex-direction: column; gap: 6px; }
+  .to-near button { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; text-align: left; background: #0d0d0d; border: 1px solid #ffb00033; border-radius: 10px; padding: 7px 12px; color: #fff; font: inherit; cursor: pointer; }
+  .to-near button:hover { border-color: #ffb000; }
+  .to-near b { font: 800 15px var(--mono); color: #ffb000; }
+  .to-near span { font-size: 13px; color: #ffffffbb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .to-near em { grid-column: 1 / -1; font-style: normal; font-size: 12px; color: #8fd3ff; }
+  .to-reg small { font: 500 14px Inter, sans-serif; color: #ffffffaa; margin-left: 8px; }
+  .to-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin-top: 12px; font-size: 15px; }
+  .to-kv > span:nth-child(odd) { color: #ffffff88; }
+  .to-kv a { color: #8fd3ff; }
   .to-info { border-left: 1px solid var(--line); overflow-y: auto; background: var(--panel); }
   .to-photo { height: 240px; background: var(--thumb-bg) center/cover no-repeat; position: relative; display: grid; place-items: center; }
   .to-photo .credit { position: absolute; right: 8px; bottom: 6px; font-size: 10px; color: #fff; background: rgba(0,0,0,.55); padding: 2px 6px; border-radius: 4px; text-decoration: none; }
@@ -428,8 +477,8 @@
   .to-cpa b { font: 700 22px var(--mono); color: var(--warn); display: block; }
   .to-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
   .to-grid div { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
-  .to-grid .k { font-size: 11px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); }
-  .to-grid .v { font: 600 20px var(--mono); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .to-grid .k { font-size: 13px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); }
+  .to-grid .v { font: 600 24px var(--mono); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* airports on the close-up: a bright tag centered on the field */
   .to-apt { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; white-space: nowrap; padding: 4px 10px 5px; border-radius: 10px; background: rgba(11,16,32,.9); border: 2px solid #ffd27a; box-shadow: 0 0 0 3px rgba(255,210,122,.25), 0 4px 14px rgba(0,0,0,.7); color: #fff; }
   .to-apt b { font: 800 15px var(--mono); color: #ffd27a; letter-spacing: .5px; }
@@ -438,7 +487,7 @@
   .to-apt.big b { font-size: 20px; }
   .to-apt.big span { font-size: 12px; }
   /* the extra sections on the close-up: route, more photos, about, size, wind */
-  .to-h { margin: 18px 0 6px; font: 700 10.5px Inter, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .to-h { margin: 20px 0 8px; font: 700 13px Inter, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
   .to-rt { margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); }
   .to-rt .ends { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--muted); }
   .to-rt .ends span:last-child { text-align: right; }
@@ -451,16 +500,16 @@
   .to-strip a { position: relative; display: block; border-radius: 8px; overflow: hidden; background: var(--thumb-bg); aspect-ratio: 4 / 3; }
   .to-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .to-strip span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 5px; font-size: 9px; color: #fff; background: rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .to-tbl { width: 100%; font-size: 13px; border-collapse: collapse; }
+  .to-tbl { width: 100%; font-size: 16px; border-collapse: collapse; }
   .to-tbl th { text-align: left; font-weight: 500; color: var(--muted); padding: 3px 10px 3px 0; white-space: nowrap; vertical-align: top; width: 1%; }
   .to-tbl td { padding: 3px 0; }
   .to-tbl small { color: var(--muted); }
-  .to-size .sz { display: grid; grid-template-columns: 78px minmax(0, 1fr) 50px; align-items: center; gap: 8px; font-size: 12px; margin: 4px 0; }
+  .to-size .sz { display: grid; grid-template-columns: 92px minmax(0, 1fr) 60px; align-items: center; gap: 8px; font-size: 15px; margin: 4px 0; }
   .to-size .sz span { color: var(--muted); }
   .to-size .sz i { display: block; height: 10px; border-radius: 5px; background: var(--accent); }
   .to-size .sz i.bus { background: #ffb547; }
-  .to-size .sz b { font: 600 12px var(--mono); text-align: right; }
-  .to-size small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+  .to-size .sz b { font: 600 15px var(--mono); text-align: right; }
+  .to-size small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
   /* the instrument panel on the close-up */
   .to-inst { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 14px; padding: 12px 8px 10px; border-radius: 14px; background: linear-gradient(180deg, #10151f, #05080e); border: 1px solid #2a3350; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
   .to-inst figure { margin: 0; text-align: center; min-width: 0; }
@@ -486,7 +535,7 @@
   .to-plane svg { filter: drop-shadow(0 2px 6px rgba(0,0,0,.9)); }
   @media (max-width: 960px) {
     .to-body { grid-template-columns: 1fr; grid-template-rows: 1fr auto auto; }
-    #toMap { order: 1; } .to-info { order: 2; } .to-left { order: 3; }
+    .to-mapwrap { order: 1; min-height: 40vh; } .to-info { order: 2; } .to-left { order: 3; }
     .to-info { max-height: calc(32vh / var(--ui)); border-left: 0; border-top: 1px solid var(--line); }
     .to-left { border-right: 0; }
     .to-photo { height: 160px; }
@@ -1429,15 +1478,15 @@
 
 <div id="takeover" role="dialog" aria-label="Aircraft overhead">
   <div class="to-bar">
-    <span class="lbl"><i></i>Traffic overhead</span>
+    <span class="lbl"><b><i></i>Traffic overhead</b><small>Closes by itself · Esc to close</small></span>
     <div class="to-bar-info" id="toBar"></div>
-    <span class="hint">Closes automatically · Esc to close</span>
-    <button id="toClose">✕ Close</button>
+    <div class="to-status" id="toStatus"></div>
+    <button id="toClose" title="Close the close-up (Esc)">✕ Close</button>
   </div>
   <div class="to-body">
     <div class="to-info to-left" id="toLeft"></div>
-    <div id="toMap"></div>
-    <div class="to-info" id="toInfo"></div>
+    <div class="to-mapwrap"><div id="toMap"></div><div class="to-pathbar" id="toPath"></div></div>
+    <div class="to-info to-right" id="toInfo"></div>
   </div>
 </div>
 
@@ -2577,7 +2626,7 @@ function normalize(raw) {
     year: raw.year || null,
     category: raw.category || '',
     ws: raw.ws ?? null, wd: raw.wd ?? null, oat: raw.oat ?? null, // wind and outside temperature, when the plane reports them
-    visits: raw.vis || 0,
+    visits: raw.vis || 0, lastVisit: raw.vprev || null,
   };
 }
 
@@ -2654,6 +2703,7 @@ function modelOnly(a) {
   // drop the brand if the description already starts with it ("Airbus A-321" -> "A-321")
   const first = m.split(' ')[0];
   if (brand && first.toLowerCase() === brand.split(' ')[0].toLowerCase()) m = m.slice(first.length).trim();
+  m = m.replace(/(\/\d[\w-]*)+/g, ''); // "PA-28-140/150/160/180" -> "PA-28-140" (a family of variants: just the first)
   return m || a.type || '';
 }
 const modelOf = a => [brandOf(a), modelOnly(a)].filter(Boolean).join(' ');
@@ -2869,7 +2919,9 @@ let toHex = null, toMap = null, toLayers = null, toLeaveTimer = null, toFitted =
 // While the overhead close-up is open, a marker is dropped on the plane's position every 2 seconds, each with its speed,
 // heading, altitude and position written beside it.
 let toCrumbs = [], toCrumbTimer = null, toPhotoBump = 0; const toPreloaded = new Set(); // toPhotoBump: clicks on the photo move it on
-const addCrumb = a => toCrumbs.push({ lat: a.lat, lon: a.lon, gs: a.gs, track: a.track, alt: a.alt, vr: a.vr });
+const addCrumb = a => toCrumbs.push({ lat: a.lat, lon: a.lon, gs: a.gs, track: a.track, alt: a.alt, vr: a.vr, t: Date.now() });
+let toManual = false; // the close-up was opened by a click in Also nearby: it stays until closed or the plane drops off
+let toHist = { hex: null, pts: [], at: 0 }; // the server's track of the plane on the close-up, refreshed every 10 s
 // hex -> last time it was inside the radius. Each plane gets one takeover/announcement per visit:
 // it's forgotten only after 2 min outside the radius, and kept across page reloads.
 const announced = new Map(load('skyAnnounced', []));
@@ -2912,7 +2964,7 @@ function updateTakeover() {
     const a = current.find(x => x.hex === toHex);
     // leave a few seconds after it moves out (or drops off), so it doesn't flicker at the edge
     // jets cross the 1-mile circle in ~20 s, so keep it up at least 20 s from opening
-    if (!a || a.dist > ALERT_MI * 1.2) {
+    if (!a || (!toManual && a.dist > ALERT_MI * 1.2)) {
       if (!toLeaveTimer) toLeaveTimer = setTimeout(closeTakeover, Math.max(5000, toOpenedAt + 20000 - now));
     } else { clearTimeout(toLeaveTimer); toLeaveTimer = null; }
     if (a) drawTakeover(a);
@@ -2924,8 +2976,9 @@ function updateTakeover() {
   if (cand) openTakeover(cand);
 }
 
-function openTakeover(a) {
-  toHex = a.hex; toFitted = false; toOpenedAt = Date.now();
+function openTakeover(a, manual = false) {
+  toManual = manual; toHex = a.hex; toFitted = false; toOpenedAt = Date.now();
+  $('toBar').dataset.sig = ''; // a new close-up flips its board in again
   toCrumbs = []; toPhotoBump = 0; addCrumb(a); clearInterval(toCrumbTimer);
   toCrumbTimer = setInterval(() => { const p = current.find(x => x.hex === toHex); if (p) { addCrumb(p); drawTakeover(p); } }, 2000);
   announced.set(a.hex, toOpenedAt); save('skyAnnounced', [...announced]);
@@ -3325,19 +3378,28 @@ function drawTakeover(a) {
     else dot.bindTooltip(txt, { className: 'crumb-tip' });
   });
 
-  // top bar: who it is, and where it came from / is going
-  const rp = routeParts(a);
-  const who = [`<b>${a.flight || a.reg || a.hex.toUpperCase()}</b>`, airlineOf(a), modelOf(a), fmtAlt(a.alt)].filter(Boolean).join(' · ');
-  $('toBar').innerHTML = `<div class="l1">${who}</div>` + (rp.from || rp.to
-    ? `<div class="route"><em>From</em>${rp.from || 'unknown'} &nbsp;→&nbsp; <em>To</em>${rp.to || 'unknown'}${rp.guessed ? ' <span style="font-weight:400;font-size:12px;color:var(--muted)">(estimated)</span>' : ''}</div>`
-    : `<div class="route none">Route not published</div>`);
+  // top bar: a departure board. Rebuilt (and flipped in) only when who it is or its route changes; the status pill every time.
+  const rp = routeParts(a), logo = logoUrl(a), id = a.flight || a.reg || a.hex.toUpperCase();
+  const tag = (a.flight || '').match(/^([A-Z]{3})\d/)?.[1] || (a.reg || a.hex).toUpperCase().slice(0, 4);
+  const short = x => (x || '').split(/[,(]/)[0].trim(), code = x => (x || '???').replace(/^K(?=[A-Z]{3}$)/, '');
+  const boardSig = [a.hex, id, rp.fromIcao, rp.toIcao, rp.guessed, logo, airlineOf(a), modelOf(a)].join('|');
+  if ($('toBar').dataset.sig !== boardSig) {
+    $('toBar').dataset.sig = boardSig;
+    $('toBar').innerHTML = `<div class="to-logo">${logo ? `<img src="${esc(logo)}" alt="" data-t="${esc(tag)}" onerror="const p=this.parentNode;p.textContent=this.dataset.t">` : esc(tag)}</div>
+      <div style="min-width:0"><div class="to-flt">${flapT(id)}</div><div class="to-brd-sub">${[modelOf(a), airlineOf(a) ? `<em>${esc(airlineOf(a))}</em>` : ''].filter(Boolean).join(' · ')}</div></div>
+      ${rp.fromIcao || rp.toIcao ? `<div style="min-width:0"><div class="to-brd-route">${flapT(code(rp.fromIcao))}<span class="ar">→</span>${flapT(code(rp.toIcao))}</div>
+        <div class="to-brd-cities">${esc(short(rp.from) || 'unknown')} → ${esc(short(rp.to) || 'unknown')}${rp.guessed ? ' <small>(estimated)</small>' : ''}</div></div>` : '<div class="to-brd-none">Route not published</div>'}`;
+    flipIn($('toBar'));
+  }
+  const c = cpa(a);
+  $('toStatus').innerHTML = !c ? `Overhead<small>${distTxt(a.dist, 2)} from home</small>` : c.passed
+    ? `Moving away<small>closest ${a.dist.toFixed(2)} mi · just now</small>`
+    : `Closest in ${Math.round(c.secs)} s<small>${c.dist.toFixed(2)} mi from home</small>`;
+  const pathHtml = wallPath(a);
+  if ($('toPath').dataset.h !== pathHtml) { $('toPath').innerHTML = pathHtml; $('toPath').dataset.h = pathHtml; }
 
   // info panel
   const Lk = look(a.hex), i = Lk.info || {}, reg = a.reg || i.reg || '';
-  const c = cpa(a);
-  const cpaHtml = !c ? '' : c.passed
-    ? `<div class="to-cpa"><b>Moving away</b>Closest pass was just now · ${a.dist.toFixed(2)} mi from home</div>`
-    : `<div class="to-cpa"><b>${c.dist.toFixed(2)} mi in ${Math.round(c.secs)} s</b>Predicted closest approach to home</div>`;
   const sp = specialOf(a);
   // the photo library for this plane: Planespotters photos, then Airport-Data ones. One shows at a time and the next comes every 4 seconds
   // (or on a click); the dots show how many there are.
@@ -3350,23 +3412,32 @@ function drawTakeover(a) {
     <div class="to-photo" id="toPhoto" style="${pic ? `background-image:url('${pic.src}')` : ''}">${pic ? '' : planeSvg('#26314f', 45)}
       ${photoCredit(pic)}${pics.length > 1 ? `<div class="to-dots" title="${pics.length} photos of this plane. Click the photo for the next one.">${pics.map((_, i) => `<i class="${i === picAt ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>
     <div class="to-main">
-      <div class="to-cs">${a.flight || reg || a.hex.toUpperCase()}</div>
-      <div class="to-sub">${[reg ? tailLink(a.hex, reg, reg + ' · owner info') : '', airlineOf(a), ownerOf(a) ? 'Owner: ' + ownerOf(a) : ''].filter(Boolean).join(' · ')}</div>
+      <div class="to-reg">${reg ? tailLink(a.hex, reg, reg) : a.hex.toUpperCase()}${a.flight && a.flight !== reg ? `<small>${esc(a.flight)}</small>` : ''}</div>
       ${sp ? `<div style="margin-top:8px"><span class="badge sp" style="--bc:${SPECIAL[sp].color};margin:0">${sp === 'emergency' ? emergencyOf(a) : SPECIAL[sp].label}</span></div>` : ''}
-      <div class="to-model"><b>${brandOf(a)}</b> ${modelOnly(a)}</div>
-      <div class="to-route ${routeOf(a) ? '' : 'none'}">${routeOf(a) || 'Route not published'}</div>
-      ${cpaHtml}
-      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${adsbxBtn(a.hex, a.flight || reg, '🌐 View on ADS-B Exchange', 'big')}${shareBtn(a.hex, 'big')}</div>
-    </div>`;
+      <div class="to-kv">
+        <span>Aircraft</span><span><b>${brandOf(a)}</b> ${modelOnly(a)}</span>
+        ${ownerOf(a) ? `<span>Owner</span><span>${esc(ownerOf(a))}</span>` : ''}
+        ${rp.from ? `<span>${rp.guessed ? 'Departed' : 'From'}</span><span>${rp.from}</span>` : ''}
+        <span>${rp.guessed ? 'Heading for' : 'To'}</span><span>${rp.to || 'unknown'}${rp.to && rp.guessed ? ' (likely)' : ''}</span>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">${adsbxBtn(a.hex, a.flight || reg, '🌐 View on ADS-B Exchange', 'big')}${shareBtn(a.hex, 'big')}</div>
+      ${toNearby(a)}
+    </div>
+    ${toInstruments(a)}`;
   $('toLeft').innerHTML = `
     <div class="to-main">
-      <div class="to-grid">
-        <div><div class="k">From home${infoBtn('Distance')}</div><div class="v">${distTxt(a.dist, 2)} ${compass(a.brg)}</div>${infoText('Distance')}</div>
-        <div><div class="k">Squawk${infoBtn('Squawk')}</div><div class="v">${squawkTxt(a.squawk) || '—'}</div>${infoText('Squawk')}</div>
-        <div><div class="k">Tracked${infoBtn('Tracked')}</div><div class="v">${trackedFor(a) || '—'}</div>${infoText('Tracked')}</div>
+      <div class="to-strip2">
+        <div><em>Altitude</em><b>${esc(fmtAlt(a.alt))}</b>${fpmTxt(a.vr) ? `<span>${fpmTxt(a.vr)}</span>` : ''}</div>
+        <div><em>Speed</em><b>${speedTxt(a.gs) || '—'}</b></div>
+        <div><em>Heading</em><b>${a.track != null ? String(Math.round(a.track) % 360).padStart(3, '0') + '° ' + compass(a.track) : '—'}</b></div>
+        <div><em>From home${infoBtn('Distance')}</em><b>${distTxt(a.dist, 2)} ${compass(a.brg)}</b>${infoText('Distance')}</div>
+        <div><em>Squawk${infoBtn('Squawk')}</em><b>${esc(a.squawk || '—')}</b>${SQUAWK_MEANS[a.squawk] ? `<span>${SQUAWK_MEANS[a.squawk]}</span>` : ''}${infoText('Squawk')}</div>
+        <div><em>Tracked${infoBtn('Tracked')}</em><b>${trackedFor(a) || '—'}</b>${infoText('Tracked')}</div>
       </div>
+      ${toSky(a)}
+      ${toGraph(a)}
+      ${toHistory(a)}
       ${toExtras(a)}
-      ${toInstruments(a)}
     </div>`;
 }
 
@@ -3395,24 +3466,11 @@ const PLANE_SIZE = { C152: [24, 33], C172: [27, 36], C182: [29, 36], C208: [38, 
 const WEIGHT_CLASS = { A1: 'Light (under 15,500 lb)', A2: 'Small (15,500 to 75,000 lb)', A3: 'Large (75,000 to 300,000 lb)', A4: 'High-vortex large (like a 757)', A5: 'Heavy (over 300,000 lb)', A6: 'High performance', A7: 'Helicopter' };
 function toExtras(a) {
   let h = '';
-  // the route, with how far along it is
-  const e = routeEnds(a);
-  if (e.from?.pos && e.to?.pos) {
-    const done = distMi(e.from.pos, [a.lat, a.lon]), left = distMi([a.lat, a.lon], e.to.pos), pct = Math.max(2, Math.min(98, done / (done + left) * 100));
-    const code = s => (String(s || '').match(/\(([A-Z0-9]{3,4})\)\s*$/) || [, '?'])[1], town = s => String(s || '').replace(/\s*\([^)]*\)\s*$/, '');
-    h += `<div class="to-rt"><div class="ends"><span><b>${esc(code(e.from.label))}</b>${esc(town(e.from.label))}</span><span><b>${esc(code(e.to.label))}</b>${esc(town(e.to.label))}</span></div>
-      <div class="bar"><i style="width:${pct.toFixed(0)}%"></i><em style="left:${pct.toFixed(0)}%">✈</em></div>
-      <small>${distTxt(done, 0)} flown · ${distTxt(left, 0)} to go${e.guessed ? ' · estimated route' : ''}</small></div>`;
-  }
-  // more photos of this exact plane
-  const main = look(a.hex).photo?.src, pics = photosFor(a).filter(p => p.src !== main).slice(0, 3);
-  if (pics.length) h += `<h5 class="to-h">More photos of this plane</h5><div class="to-strip">${pics.map(p =>
-    `<a href="${esc(p.link)}" target="_blank" rel="noopener" title="Photo by ${esc(p.credit)} on Airport-Data.com"><img src="${esc(p.src)}" alt="" loading="lazy" onerror="this.parentNode.remove()"><span>© ${esc(p.credit)}</span></a>`).join('')}</div>`;
+  // (the route is the bar along the bottom of the map, and every photo is in the carousel on the right)
   // about this aircraft
   const row = (k, v) => v ? `<tr><th>${k}</th><td>${v}</td></tr>` : '', yr = +a.year || null, age = yr ? new Date().getFullYear() - yr : null;
   const about = row('Built', yr ? `${yr} <small>(${age < 1 ? 'new this year' : age + (age === 1 ? ' year old' : ' years old')})</small>` : '')
     + row('Weight class', WEIGHT_CLASS[a.category] || '')
-    + row('Seen here', a.visits ? (a.visits === 1 ? 'First visit in the last 30 days' : `${a.visits} visits in the last 30 days`) : '')
     + row('Heard by', a.source ? ({ adsb_icao: 'ADS-B (its own GPS position)', mlat: 'MLAT (worked out from several receivers)', tisb_icao: 'TIS-B (radar, relayed)', adsr_icao: 'ADS-R (relayed)', mode_s: 'Mode S' }[a.source] || esc(a.source)) : '');
   if (about) h += `<h5 class="to-h">About this aircraft</h5><table class="to-tbl">${about}</table>`;
   // how big it is, beside a 45 ft school bus
@@ -3429,6 +3487,64 @@ function toExtras(a) {
   if (wind.length) h += `<h5 class="to-h">Wind and weather</h5><table class="to-tbl">${wind.join('')}</table>`;
   return h;
 }
+
+// Where to look from the porch: compass direction and how high up, with a dot on a little sky dome (centre = straight up).
+function toSky(a) {
+  if (a.dist == null || a.brg == null || typeof a.alt !== 'number') return '';
+  const el = Math.atan2(a.alt, a.dist * 5280) * 180 / Math.PI, r = (90 - el) / 90 * 46, t = (a.brg - 90) * Math.PI / 180;
+  const x = (60 + r * Math.cos(t)).toFixed(1), y = (60 + r * Math.sin(t)).toFixed(1);
+  const ring = e => `<circle cx="60" cy="60" r="${((90 - e) / 90 * 46).toFixed(1)}" fill="none" stroke="#ffb00033"/>`;
+  const how = el >= 70 ? 'nearly straight up' : el >= 40 ? 'high in the sky' : el >= 15 ? 'halfway up' : 'low, near the horizon';
+  return `<h5 class="to-h">Where to look</h5><div class="to-sky">
+    <svg viewBox="0 0 120 120" role="img" aria-label="Look ${compass(a.brg)}, ${Math.round(el)} degrees up">${ring(0)}${ring(30)}${ring(60)}
+      ${['N', 'E', 'S', 'W'].map((d, i) => { const q = (i * 90 - 90) * Math.PI / 180; return `<text x="${(60 + 54 * Math.cos(q)).toFixed(1)}" y="${(63 + 54 * Math.sin(q)).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="${d === 'N' ? '#ffb000' : '#ffffff88'}">${d}</text>`; }).join('')}
+      <circle cx="60" cy="60" r="2.5" fill="#ffffff66"/><circle cx="${x}" cy="${y}" r="6" fill="#ffb000" stroke="#000" stroke-width="2"/></svg>
+    <div><b>Look ${compass(a.brg)}</b><span>${Math.round(el)}° up · ${how}</span></div></div>`;
+}
+// The altitude (amber) and speed (blue) over the last 10 minutes, from the server's track; the close-up's own 2-second points until that arrives.
+function toGraph(a) {
+  if (toHist.hex !== a.hex || Date.now() - toHist.at > 10000) {
+    if (toHist.hex !== a.hex) toHist = { hex: a.hex, pts: [], at: 0 };
+    toHist.at = Date.now();
+    fetch('/api/track/' + a.hex).then(r => r.json()).then(j => { if (toHist.hex === a.hex) toHist.pts = j.points || []; }).catch(() => {});
+  }
+  const since = Date.now() - 10 * 60000;
+  let pts = toHist.pts.filter(p => p[3] >= since && typeof p[2] === 'number').map(p => ({ t: p[3], alt: p[2], gs: p[4] }));
+  if (pts.length < 2) pts = toCrumbs.filter(c => typeof c.alt === 'number').map(c => ({ t: c.t, alt: c.alt, gs: c.gs }));
+  if (pts.length < 2) return '';
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1, alts = pts.map(p => p.alt), sps = pts.map(p => p.gs).filter(v => v != null);
+  const aMax = Math.max(...alts, 500) * 1.15, sMax = Math.max(...sps, 50) * 1.5, // headroom, so flat lines sit apart and below the top
+    aTop = Math.max(...alts), sTop = Math.max(...sps, 0), X = t => (4 + (t - t0) / ((t1 - t0) || 1) * 292).toFixed(1);
+  const line = (key, max) => pts.filter(p => p[key] != null).map(p => `${X(p.t)},${(76 - p[key] / max * 68).toFixed(1)}`).join(' ');
+  const mins = Math.max(1, Math.round((t1 - t0) / 60000));
+  return `<h5 class="to-h">Last ${mins} minute${mins === 1 ? '' : 's'}</h5><div class="to-graph">
+    <svg viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="76" x2="300" y2="76" stroke="#ffb00033"/>
+      <polygon points="4,76 ${line('alt', aMax)} 296,76" fill="#ffb0001a"/><polyline points="${line('alt', aMax)}" fill="none" stroke="#ffb000" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      ${sps.length > 1 ? `<polyline points="${line('gs', sMax)}" fill="none" stroke="#8fd3ff" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>` : ''}</svg>
+    <div class="to-legend"><span class="alt">Altitude · top ${esc(fmtAlt(aTop))}</span><span class="spd">Speed · top ${esc(speedTxt(sTop))}</span></div></div>`;
+}
+// This plane's history at your house: here since, how often it comes, when it was last here, and whether you follow it.
+function toHistory(a) {
+  const when = t => { const d = new Date(t), today = new Date().toDateString() === d.toDateString(); return (today ? 'today ' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ') + timeOf(t); };
+  const rows = [
+    a.firstSeen ? ['Here since', timeOf(a.firstSeen)] : null,
+    ['Visits', a.isNew ? 'First time here in 30 days' : a.visits ? `${a.visits} in the last 30 days` : ''],
+    a.lastVisit && !a.isNew ? ['Last time', when(a.lastVisit)] : null,
+    isFav(a.hex, a.reg) ? ['You follow it', '★ Favorite plane'] : isHot(a) ? ['You follow it', '★ On your Watch list'] : null,
+  ].filter(r => r && r[1]);
+  return rows.length ? `<h5 class="to-h">Its history here</h5><table class="to-tbl">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>` : '';
+}
+// The next closest planes; a click switches the close-up to that one.
+function toNearby(a) {
+  const near = current.filter(b => b.hex !== a.hex && b.dist != null && b.alt !== 'ground').sort((x, y) => x.dist - y.dist).slice(0, 3);
+  if (!near.length) return '';
+  return `<h5 class="to-h">Also nearby now</h5><div class="to-near">${near.map(b => `<button type="button" data-to-hex="${b.hex}" title="Show ${esc(b.flight || b.reg || b.hex)} in this close-up">
+    <b>${esc(b.flight || b.reg || b.hex.toUpperCase())}</b><span>${esc(modelOf(b) || b.type || '')}</span><em>${distTxt(b.dist, 1)} ${compass(b.brg)} · ${esc(fmtAlt(b.alt))}</em></button>`).join('')}</div>`;
+}
+$('toInfo').addEventListener('click', e => {
+  const b = e.target.closest('[data-to-hex]'), p = b && current.find(x => x.hex === b.dataset.toHex);
+  if (p) openTakeover(p, true);
+});
 
 // ---------- flight instruments for the overhead close-up, drawn as SVG ----------
 // Left to right, like a cockpit panel: airspeed dial (knots x100), heading rose (the card turns so the plane's
@@ -3765,10 +3881,10 @@ async function drawRegTrack(hex, fit) {
       run = [[pts[i][0], pts[i][1]]]; col = c;
     }
   }
-  // a dot every 5 seconds along the path (the server keeps a point that often): hover for its speed, altitude and time, and every sixth one (30 s) is labelled
+  // the server keeps a point for every feed update (about every 4 s); some get a dot along the path: hover for its speed, altitude and time, and every sixth one (30 s) is labelled
   rgDots = [];
   pts.forEach((q, i) => {
-    if (i === 0 || i === pts.length - 1 || (pts.length - 1 - i) % 4) return; // a dot about every 4th point (roughly every half minute), counting back from the plane
+    if (i === 0 || i === pts.length - 1 || (pts.length - 1 - i) % 8) return; // a dot about every 8th point (roughly every half minute), counting back from the plane
     const base = `${q[4] != null ? esc(speedTxt(q[4])) + ' · ' : ''}${esc(fmtAlt(q[2]))}`;
     rgDots.push({ dot: L.circleMarker([q[0], q[1]], { radius: 4, color: '#0b1020', weight: 1, fillColor: altColor(q[2]), fillOpacity: 1 }).bindTooltip(base + (q[3] ? ' · ' + timeOf(q[3]) : ''), { className: 'crumb-tip' }).addTo(rgLayers) });
   });
@@ -5196,7 +5312,7 @@ function wallPath(a) {
 }
 // Text as split-flap tiles: one dark tile per letter (words wrap together). flipIn() makes them flip into place.
 const flapT = text => `<span class="fw">${String(text).split(/\s+/).filter(Boolean).map(w => `<span class="fwd">${[...w].map(c => `<i class="fl" data-c="${esc(c)}">${esc(c)}</i>`).join('')}</span>`).join('')}</span>`;
-let wallSig = '', wallAnim = [];
+let wallSig = '';
 // The split-flap clatter: a burst of short clicks while the tiles flip. Follows the sound setting and quiet hours, and
 // (like all sound) stays silent until the page has been clicked once.
 function flapClicks(ms) {
@@ -5209,15 +5325,17 @@ function flapClicks(ms) {
     src.connect(f).connect(g).connect(audioCtx.destination); src.start(t0 + t);
   }
 }
+const flipTimers = new Map(); // board element -> its pending flip timers
 function flipIn(root) {
-  wallAnim.forEach(clearTimeout); wallAnim = [];
+  (flipTimers.get(root) || []).forEach(clearTimeout);
+  const timers = []; flipTimers.set(root, timers);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const tiles = [...root.querySelectorAll('.fl')], gap = Math.min(28, 1100 / (tiles.length || 1)), CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   flapClicks(Math.min(1100, tiles.length * gap) + 360);
   tiles.forEach((t, i) => {
     const end = t.dataset.c, n = 3 + (i % 4);
     t.textContent = ' ';
-    for (let k = 0; k <= n; k++) wallAnim.push(setTimeout(() => {
+    for (let k = 0; k <= n; k++) timers.push(setTimeout(() => {
       t.textContent = k < n ? CH[Math.floor(Math.random() * CH.length)] : end;
       t.classList.remove('flap'); void t.offsetWidth; t.classList.add('flap');
     }, i * gap + k * 60));
@@ -5318,7 +5436,7 @@ function openWall() {
 function closeWall() {
   if (!wallOn) return;
   if (WALLWIN) { window.close(); return; }
-  wallOn = false; clearInterval(wallTimer); wallAnim.forEach(clearTimeout); wallSig = '';
+  wallOn = false; clearInterval(wallTimer); (flipTimers.get($('wallBody')) || []).forEach(clearTimeout); wallSig = '';
   $('wall').classList.remove('show');
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
 }
