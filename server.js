@@ -299,7 +299,7 @@ function loadAirportDetails() {
   if (!airportDetails) airportDetails = (async () => {
     try {
       const c = JSON.parse(fs.readFileSync(AIRPORT_DETAILS_CACHE, 'utf8'));
-      if (Date.now() - c.at < 30 * 86400e3) return c.byIdent;
+      if (c.v === 2 && Date.now() - c.at < 30 * 86400e3) return c.byIdent; // v2 added runway ends
     } catch (e) {}
     const csv = async name => {
       const r = await get('https://davidmegginson.github.io/ourairports-data/' + name, 90000);
@@ -322,13 +322,14 @@ function loadAirportDetails() {
     for (const r of rwys) {
       const d = byIdent[r.airport_ident];
       if (d) d.runways.push({ name: [r.le_ident, r.he_ident].filter(Boolean).join('/'), len: +r.length_ft || 0, width: +r.width_ft || 0,
-        surface: r.surface || '', lit: r.lighted === '1', closed: r.closed === '1', heading: r.le_heading_degT ? Math.round(+r.le_heading_degT) : null });
+        surface: r.surface || '', lit: r.lighted === '1', closed: r.closed === '1', heading: r.le_heading_degT ? Math.round(+r.le_heading_degT) : null,
+        ends: r.le_latitude_deg && r.he_latitude_deg ? [+(+r.le_latitude_deg).toFixed(5), +(+r.le_longitude_deg).toFixed(5), +(+r.he_latitude_deg).toFixed(5), +(+r.he_longitude_deg).toFixed(5)] : null });
     }
     for (const f of freqs) {
       const d = byIdent[f.airport_ident];
       if (d) d.freqs.push({ type: f.type || '', desc: f.description || '', mhz: f.frequency_mhz || '' });
     }
-    fs.writeFileSync(AIRPORT_DETAILS_CACHE, JSON.stringify({ at: Date.now(), byIdent }));
+    fs.writeFileSync(AIRPORT_DETAILS_CACHE, JSON.stringify({ v: 2, at: Date.now(), byIdent }));
     return byIdent;
   })().catch(e => { airportDetails = null; throw e; });
   return airportDetails;
@@ -1478,7 +1479,7 @@ const server = http.createServer(async (req, res) => {
       // Settings > More > Reset settings to default: every option back to how a fresh install starts. Home, office,
       // accounts, the ship key, cruise lines and favorites are kept unless "everything" is asked for.
       const b = JSON.parse(await readBody(req) || '{}');
-      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'localRx', 'localRxAuto', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
+      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'localRx', 'localRxAuto', 'startZoom', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
       const wasLan = !!settings.lanAccess;
       settings = Object.fromEntries(Object.entries(settings).filter(([k]) => keep.includes(k)));
       fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
@@ -1566,6 +1567,7 @@ const server = http.createServer(async (req, res) => {
           ? { name: String(b.office.name || 'Office').slice(0, 40), pos: pt(b.office.pos), label: String(b.office.label || '').slice(0, 120) } : null;
         if ('faUser' in b && /^[A-Za-z0-9_.-]{0,40}$/.test(b.faUser || '')) { settings.faUser = b.faUser || ''; faCache = null; }
         if ('localRx' in b) { const v = await localRxBase(b.localRx); if (v !== null) { settings.localRx = v; rxUrl = null; rxFound = null; rxStatus = { ok: false }; if (!v) setTimeout(findReceiver, 500); } }
+        if ('startZoom' in b && [0, 1, 2, 3].includes(+b.startZoom)) settings.startZoom = +b.startZoom; // Settings > Look > Start zoom, for every browser
         if ('localRxAuto' in b) { settings.localRxAuto = !!b.localRxAuto; if (!settings.localRxAuto) rxFound = null; else setTimeout(findReceiver, 500); }
         if ('contact' in b) settings.contact = String(b.contact || '').slice(0, 100);
         if ('cruiseLines' in b) {
@@ -1588,7 +1590,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, JSON.stringify({
         home: settings.home || null, homeLabel: settings.homeLabel || '', homeName: settings.homeName || '', office: settings.office || null,
         faUser: faUser(), contact: contactSetting() || '',
-        localRx: settings.localRx || '', localRxAuto: settings.localRxAuto !== false, localRxStatus: rxStatus,
+        startZoom: settings.startZoom ?? null, localRx: settings.localRx || '', localRxAuto: settings.localRxAuto !== false, localRxStatus: rxStatus,
         cruiseLines: Array.isArray(settings.cruiseLines) ? settings.cruiseLines : null,
         cruiseLineOptions: CRUISE_BRANDS.filter(x => x[3]).map(x => x[1]), // lines with a fleet list to watch
         aeroUsed: aeroUsage().n, aeroCap: aeroCap(),
@@ -1723,6 +1725,17 @@ const server = http.createServer(async (req, res) => {
         } catch (e) { return send(res, 400, JSON.stringify({ error: e.message })); }
       }
       return send(res, 200, JSON.stringify(favoritesOut()));
+    }
+    if (url.pathname === '/api/runways') { // the runways of the airports near a spot, drawn on the overhead close-up
+      const lat = Number(url.searchParams.get('lat')), lon = Number(url.searchParams.get('lon'));
+      if (!isFinite(lat) || !isFinite(lon)) return send(res, 400, '{"error":"bad position"}');
+      await loadAirports();
+      const det = await loadAirportDetails().catch(() => ({}));
+      const out = airportsNear(lat, lon, 10).filter(a => a.type !== 'heliport').map(a => ({ ident: a.ident, iata: a.iata, name: a.name, type: a.type, lat: a.lat, lon: a.lon, elev: a.elev,
+        runways: (det[a.ident]?.runways || []).filter(r => r.ends && !r.closed).map(r => ({ name: r.name, len: r.len, width: r.width, surface: r.surface, ends: r.ends, water: /water/i.test(r.surface) })),
+        freqs: (det[a.ident]?.freqs || []).slice(0, 12) }))
+        .filter(a => a.runways.length);
+      return send(res, 200, JSON.stringify(out));
     }
     if (url.pathname === '/api/airportinfo') {
       const ident = (url.searchParams.get('ident') || '').trim().toUpperCase();
@@ -2195,7 +2208,7 @@ if (sea) {
   try { fs.unlinkSync(process.execPath + '.old'); } catch (e) {} // leftover from the last update
   const tick = () => (autoUpdate() ? applyUpdate() : checkForUpdate()).catch(() => {});
   setTimeout(tick, 60000);
-  setInterval(tick, 6 * 3600000);
+  setInterval(tick, 3600000); // hourly: well inside GitHub's 60 checks an hour, and a new build arrives the same afternoon
 }
 
 // ---------- system tray icon (Windows .exe only) ----------

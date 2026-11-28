@@ -40,7 +40,7 @@ If Porch Radar makes you smile, you can [buy me a coffee](https://buymeacoffee.c
 
 ## Updates
 
-The app checks this repository's releases a minute after it starts and every 6 hours. When there's a
+The app checks this repository's releases a minute after it starts and every hour. When there's a
 newer build it downloads it, swaps itself and restarts, and open pages reload onto the new version.
 You can turn that off, or check now, under **⚙ Settings → Updates**. The build number is shown in the
 bottom-right corner.

@@ -452,6 +452,26 @@
   #takeover .to-size .sz i.bus { background: #8fd3ff; }
   #takeover .to-left .to-main > .to-h:first-of-type { padding-top: 18px; border-top: 1px solid #ffb00026; }
   .to-reg { font: 800 30px var(--mono); color: #ffb000; }
+  .to-ptag { position: absolute; left: 62px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; border-radius: 10px; background: #000d; border: 1px solid #ffb00080; white-space: nowrap; pointer-events: none; }
+  .to-ptag img { width: 30px; height: 30px; border-radius: 6px; background: #fff; padding: 2px; object-fit: contain; }
+  .to-ptag b { display: block; font: 800 16px var(--mono); color: #ffb000; line-height: 1.1; }
+  .to-ptag span { display: block; font: 600 12px Inter, sans-serif; color: #fff; }
+  /* an airport's card beside its runways */
+  .to-rwy { position: absolute; left: 0; transform: translateY(-50%); padding: 6px 10px; border-radius: 10px; background: #000; border: 1px solid #ffb000aa; color: #fff; white-space: nowrap; pointer-events: none; font: 12px Inter, sans-serif; }
+  .to-rwy.left { transform: translate(-100%, -50%); } /* to the left of the runways */
+  .to-rwy .hd { display: flex; align-items: baseline; gap: 8px; }
+  .to-rwy .hd b { font: 800 15px var(--mono); color: #ffb000; }
+  .to-rwy .hd span { font-weight: 600; }
+  .to-rwy small { display: block; color: #8fd3ff; margin-top: 2px; }
+  .to-rwy ul { margin: 3px 0 0; padding: 0; list-style: none; }
+  .to-rwy li b { font-family: var(--mono); color: #ffb000; margin-right: 4px; }
+  .rw-num { position: absolute; transform: translate(-50%, -50%); font: 800 13px var(--mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000; white-space: nowrap; }
+  .rw-len { position: absolute; font: 700 11px var(--mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000; white-space: nowrap; }
+  .to-rwy .radio { margin-top: 5px; padding-top: 4px; border-top: 1px solid #ffb00033; color: #7dff9a; font-weight: 700; }
+  .to-rwy .radio div { color: #fff; font-weight: 400; display: flex; gap: 6px; align-items: baseline; }
+  .to-rwy .radio span { color: #ffffff99; min-width: 72px; }
+  .to-rwy .radio b { font-family: var(--mono); color: #7dff9a; }
+  .to-rwy .radio small { color: #ffffff77; font-size: 10px; }
   .to-sky { display: flex; align-items: center; gap: 16px; }
   .to-sky svg { width: 110px; height: 110px; flex: none; }
   .to-sky b { display: block; font: 800 24px var(--mono); color: #fff; }
@@ -1595,7 +1615,6 @@ function save(k, v) {
 // Map layers: whatever you pick in 🗺 Map Options sticks. (They used to be switched off once here; that reset is gone so the starting choices below apply.)
 save('skyLayersOff1', true);
 // Ships are off by default: switch them off once in browsers that had them on, then your choice sticks.
-if (!load('skyShipsOff1', false)) { save('skyShips', false); save('skyShipsOff1', true); }
 if (!load('skyShowAllOn1', false)) { save('skyShowAll', true); save('skyShowAllOn1', true); } // same for "Show outside radius"
 // theme: set before the page paints; the map follows only when it is on the plain Dark/Light styles
 const THEMES = ['midnight', 'daylight', 'radar', 'dusk', 'soft'];
@@ -1630,7 +1649,8 @@ showRefresh();
 $('refreshIn').addEventListener('input', e => { refreshSecs = +e.target.value; save('skyRefresh', refreshSecs); showRefresh(); });
 $('smoothIn').addEventListener('change', e => { smoothMove = e.target.checked; save('skySmooth', smoothMove); });
 $('startZoom').value = String(DEFAULT_ZOOM_STEPS);
-$('startZoom').addEventListener('change', e => { DEFAULT_ZOOM_STEPS = +e.target.value; save('skyStartZoom', DEFAULT_ZOOM_STEPS); fitRadius(); });
+// saved in the app's settings (so the PC window, other browsers and phones all start the same), and in this browser
+$('startZoom').addEventListener('change', e => { DEFAULT_ZOOM_STEPS = +e.target.value; save('skyStartZoom', DEFAULT_ZOOM_STEPS); if (!DEMO) saveCfg({ startZoom: DEFAULT_ZOOM_STEPS }); fitRadius(); });
 $('uiScale').addEventListener('change', e => {
   uiScale = +e.target.value; save('skyUiScale', uiScale);
   applyUiScale();
@@ -1937,7 +1957,7 @@ function drawHome() {
 const sweepCv = document.createElement('canvas');
 sweepCv.className = 'sweep-cv';
 map.getContainer().appendChild(sweepCv);
-let sweepOn = load('skySweep', true), sweepRaf = 0, sweepRgb = '76,201,240', sweepColorAt = 0;
+let sweepOn = load('skySweep', false), sweepRaf = 0, sweepRgb = '76,201,240', sweepColorAt = 0;
 $('sweepOn').checked = sweepOn;
 let sweepStr = load('skySweepStr', 0.7); // 0.1 to 1: how strong the beam looks
 const showSweepStr = () => { $('sweepStrIn').value = sweepStr; $('sweepStrVal').textContent = Math.round(sweepStr * 100) + '%'; };
@@ -2186,7 +2206,7 @@ const clockTxt = d => d ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2
 
 // Day/night line: the night side of the earth shaded, redrawn every 5 minutes (🌙 Day/Night in the top bar)
 map.createPane('night').style.zIndex = 340; // under the weather radar and everything else
-let nightOn = load('skyNight', false), nightShape = null;
+let nightOn = load('skyNight', true), nightShape = null;
 $('nightOn').checked = nightOn;
 function drawNight() {
   if (nightShape) { map.removeLayer(nightShape); nightShape = null; }
@@ -3065,6 +3085,8 @@ function openTakeover(a, manual = false) {
     // a plain dark map (like the Flight Wall's), so the plane, its trail and labels stand out; place names on top
     esriTiles('Canvas/World_Dark_Gray_Base', { maxZoom: 18, maxNativeZoom: 16 }).addTo(toMap);
     esriTiles('Canvas/World_Dark_Gray_Reference', { maxZoom: 18, maxNativeZoom: 16, pane: 'shadowPane' }).addTo(toMap);
+    toMap.createPane('toRunways').style.zIndex = 350; // under the trail and markers (400+)
+    toMap.createPane('toCards').style.zIndex = 660; // airport cards above the small "Closest" label (tooltips are 650)
     toLayers = L.layerGroup().addTo(toMap);
   }
   setTimeout(() => { toMap.invalidateSize(); drawTakeover(a); }, 50);
@@ -3426,7 +3448,7 @@ function drawTakeover(a) {
   }
   L.marker([a.lat, a.lon], {
     zIndexOffset: 3000, // above the airport tags
-    icon: L.divIcon({ className: '', html: `<div class="to-plane"><span class="halo"></span>${aircraftSvg(a, color, a.track || 0)}</div>`, iconSize: [54, 54], iconAnchor: [27, 27] }),
+    icon: L.divIcon({ className: '', html: `<div class="to-plane"><span class="halo"></span>${aircraftSvg(a, color, a.track || 0)}${toPlaneTag(a)}</div>`, iconSize: [54, 54], iconAnchor: [27, 27] }),
   }).addTo(toLayers);
   // frame home, the plane, its recent trail and where it's heading; refit as it moves
   // frame home, the plane and the next 30 seconds (not the whole trail, which zooms a high, fast plane far out), then
@@ -3436,6 +3458,36 @@ function drawTakeover(a) {
   const toBounds = L.latLngBounds(pts).pad(0.25), zNow = Math.min(Math.min(toMap.getBoundsZoom(toBounds), 15) + 1, 16);
   toMap.setView([a.lat, a.lon], zNow, { animate: toFitted });
   toFitted = true;
+  // runways of the airports around the plane, as bright strips with the airport's code, so airports stand out on the
+  // dark map (on their own layer, under the trail and the plane; drawn once the map is in place)
+  const rwW = toMap.getZoom() >= 14 ? 8 : toMap.getZoom() >= 12 ? 5 : 3, planeAt = toMap.latLngToContainerPoint([a.lat, a.lon]);
+  for (const ap of toRunways(a)) {
+    for (const r of ap.runways) {
+      if (r.water) continue; // seaplane lanes are just water
+      const ll = [[r.ends[0], r.ends[1]], [r.ends[2], r.ends[3]]];
+      L.polyline(ll, { pane: 'toRunways', color: '#000', weight: rwW + 4, opacity: .75, lineCap: 'butt', interactive: false }).addTo(toLayers);
+      L.polyline(ll, { pane: 'toRunways', color: '#e8ecf4', weight: rwW, opacity: .95, lineCap: 'butt', interactive: false }).addTo(toLayers);
+      // like an airport diagram: the runway number just past each end, and length x width along the middle (never upside down)
+      const p1 = toMap.latLngToContainerPoint(ll[0]), p2 = toMap.latLngToContainerPoint(ll[1]), len = p1.distanceTo(p2);
+      if (len < 30) continue;
+      const past = (from, to) => toMap.containerPointToLatLng(from.add(from.subtract(to).multiplyBy(16 / len)));
+      const tag = (at, html) => L.marker(at, { interactive: false, zIndexOffset: 300, icon: L.divIcon({ className: '', iconSize: [0, 0], html }) }).addTo(toLayers);
+      const [n1, n2] = String(r.name).split('/');
+      if (n1) tag(past(p1, p2), `<div class="rw-num">${esc(n1)}</div>`);
+      if (n2) tag(past(p2, p1), `<div class="rw-num">${esc(n2)}</div>`);
+      let ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+      if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
+      if (len > 110 && r.len) tag(toMap.containerPointToLatLng(p1.add(p2).divideBy(2)),
+        `<div class="rw-len" style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg) translateY(-${rwW / 2 + 9}px)">${Math.round(r.len).toLocaleString()} × ${Math.round(r.width || 0) || '?'}</div>`);
+    }
+    // the card sits beside the runways, on the side away from the plane, so it covers neither
+    const pts = ap.runways.filter(r => !r.water).flatMap(r => [toMap.latLngToContainerPoint([r.ends[0], r.ends[1]]), toMap.latLngToContainerPoint([r.ends[2], r.ends[3]])]);
+    if (!pts.length) continue;
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, right = planeAt.x <= cx;
+    const at = L.point(right ? Math.max(...xs) + 24 : Math.min(...xs) - 24, (Math.min(...ys) + Math.max(...ys)) / 2);
+    if (at.distanceTo(planeAt) > 60)
+      L.marker(toMap.containerPointToLatLng(at), { pane: 'toCards', interactive: false, zIndexOffset: 400, icon: L.divIcon({ className: '', iconSize: [0, 0], html: toAptCard(ap, right ? '' : 'left') }) }).addTo(toLayers);
+  }
   // airports: only the one it is heading for (when it's in view), so nothing covers the plane
   const dest = routeEnds(a).to, destIcao = (String(dest?.label || '').match(/\(([A-Z0-9]{3,4})\)\s*$/) || [])[1];
   const view = toMap.getBounds();
@@ -3569,6 +3621,36 @@ function toExtras(a) {
 }
 
 // Where to look from the porch: compass direction and how high up, with a dot on a little sky dome (centre = straight up).
+// The tag beside the plane on the close-up: airline logo, the airline (or the maker for private planes), call sign and speed
+function toPlaneTag(a) {
+  const logo = logoUrl(a), brand = airlineOf(a) || brandOf(a);
+  return `<div class="to-ptag">${logo ? `<img src="${esc(logo)}" alt="" onerror="this.remove()">` : ''}<div><b>${esc(a.flight || a.reg || a.hex.toUpperCase())}</b>`
+    + `<span>${[brand ? esc(brand) : '', a.gs != null ? esc(speedTxt(a.gs)) : ''].filter(Boolean).join(' · ')}</span></div></div>`;
+}
+// The card beside an airport on the close-up: code and name, elevation, and each runway's numbers, size and surface
+function toAptCard(ap, side = '') {
+  const n = v => Math.round(v).toLocaleString(), surf = s => ({ ASP: 'asphalt', CON: 'concrete', TURF: 'grass', GRS: 'grass', GRVL: 'gravel', DIRT: 'dirt' }[String(s || '').toUpperCase().split(/[-/ ]/)[0]] || String(s || '').toLowerCase());
+  const rws = ap.runways.filter(r => !r.water).slice(0, 3).map(r => `<li><b>${esc(r.name)}</b> ${r.len ? n(r.len) + (r.width ? ' × ' + n(r.width) : '') + ' ft' : ''}${r.surface ? ' · ' + esc(surf(r.surface)) : ''}</li>`).join('');
+  return `<div class="to-rwy ${side}"><div class="hd"><b>${esc(ap.iata || ap.ident)}</b><span>${esc(nice(ap.name))}</span></div>`
+    + `<small>${ap.elev != null && ap.elev !== '' ? `Elevation ${n(+ap.elev)} ft · ` : ''}${ap.runways.length} runway${ap.runways.length === 1 ? '' : 's'}</small><ul>${rws}</ul>${toAptRadio(ap)}</div>`;
+}
+// The radio frequencies a listener cares about most (tower, approach/departure, common traffic, unicom), as in the airport panel
+function toAptRadio(ap) {
+  const rank = t => ['TWR', 'A/D', 'APP', 'DEP', 'CTAF', 'UNIC', 'UNICOM', 'GND', 'ATIS'].indexOf(t);
+  const list = (ap.freqs || []).map(f => ({ ...f, t: String(f.type || '').toUpperCase() })).filter(f => rank(f.t) >= 0 && f.mhz)
+    .sort((x, y) => rank(x.t) - rank(y.t)).filter((f, i, all) => all.findIndex(g => g.mhz === f.mhz) === i).slice(0, 3);
+  return list.length ? `<div class="radio">📻 Radio${list.map(f => `<div><span>${esc(FREQ_NAME[f.t] || f.t)}</span><b>${esc(f.mhz)}</b> MHz${f.desc && f.desc.replace(/\W/g, '').toUpperCase() !== f.t.replace(/\W/g, '') ? ` <small>${esc(f.desc)}</small>` : ''}</div>`).join('')}</div>` : '';
+}
+// The runways near the plane (from /api/runways), fetched again when it has moved about 3 miles.
+let toRw = { key: '', list: [] };
+function toRunways(a) {
+  const key = Math.round(a.lat * 20) / 20 + ',' + Math.round(a.lon * 20) / 20;
+  if (toRw.key !== key) {
+    toRw.key = key;
+    fetch(`/api/runways?lat=${a.lat.toFixed(4)}&lon=${a.lon.toFixed(4)}`).then(r => r.json()).then(l => { if (toRw.key === key) toRw.list = Array.isArray(l) ? l : []; }).catch(() => {});
+  }
+  return toRw.list;
+}
 function toSky(a) {
   if (a.dist == null || a.brg == null || typeof a.alt !== 'number') return '';
   const el = Math.atan2(a.alt, a.dist * 5280) * 180 / Math.PI, r = (90 - el) / 90 * 46, t = (a.brg - 90) * Math.PI / 180;
@@ -4160,6 +4242,7 @@ async function poll() {
 async function init() {
   if (!DEMO) {
     await loadCfg();
+    if (cfg.startZoom != null) { DEFAULT_ZOOM_STEPS = cfg.startZoom; $('startZoom').value = String(DEFAULT_ZOOM_STEPS); } // the app's own setting wins over this browser's
     home = cfg.home || null;
     // carry over a home that an older version saved in this browser only
     const old = load('skyHome', null);
@@ -4319,11 +4402,11 @@ $('tdList').addEventListener('click', e => {
 $('stats').open = load('skyStatsOpen', false);
 // The feeder stats panel is hidden to start; 🗺 Map Options > Show Feeder stats brings it back
 const setFeederPanel = on => { $('stats').hidden = !on; save('skyFeederOn', on); $('feederOn').checked = on; };
-setFeederPanel(load('skyFeederOn', false));
+setFeederPanel(load('skyFeederOn', true));
 $('feederOn').addEventListener('change', e => setFeederPanel(e.target.checked));
 // Same for the Cruise ships panel (Show Ships, above, is the ships on the map itself)
 const setShipsPanel = on => { $('ships').hidden = !on; save('skyShipsPanelOn', on); $('shipsPanelOn').checked = on; };
-setShipsPanel(load('skyShipsPanelOn', false));
+setShipsPanel(load('skyShipsPanelOn', true));
 $('shipsPanelOn').addEventListener('change', e => setShipsPanel(e.target.checked));
 $('stats').addEventListener('toggle', () => save('skyStatsOpen', $('stats').open));
 let fa = null;
@@ -4754,7 +4837,7 @@ map.createPane('ships').style.zIndex = 440; // above airports' labels area, belo
 const shipLayer = L.layerGroup().addTo(map);
 const shipMarkers = new Map(); // MMSI -> marker
 let shipData = { keySet: false, status: 'off', ships: [] };
-let shipsOn = load('skyShips', false);
+let shipsOn = load('skyShips', true);
 $('shipsOn').checked = shipsOn;
 $('shipsOn').addEventListener('change', e => { shipsOn = e.target.checked; save('skyShips', shipsOn); drawShips(); });
 
