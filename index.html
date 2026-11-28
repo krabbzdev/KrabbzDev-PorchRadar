@@ -4135,7 +4135,7 @@ $('verUpdate').onclick = async e => {
 async function checkVersion() {
   let v;
   try { v = await fetch('/api/version', { cache: 'no-store' }).then(r => r.json()); } catch (e) { return; } // app restarting
-  $('verText').textContent = `v${v.version} · build ${v.build}${v.date ? ' · ' + v.date : ''}`;
+  $('verText').textContent = `Build ${v.build}${v.date ? ' · ' + new Date(v.date + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}`;
   $('verRepo').href = 'https://github.com/' + (v.repo || 'krabbzdev/KrabbzDev-PorchRadar');
   // the build code: the commit it was built from, linked to that commit on GitHub
   $('verCode').hidden = !v.commit;
