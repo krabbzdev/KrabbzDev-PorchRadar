@@ -4410,7 +4410,8 @@ setShipsPanel(load('skyShipsPanelOn', true));
 $('shipsPanelOn').addEventListener('change', e => setShipsPanel(e.target.checked));
 $('stats').addEventListener('toggle', () => save('skyStatsOpen', $('stats').open));
 let fa = null;
-const faOnline = () => fa?.lastCheckin && Date.now() - fa.lastCheckin < 15 * 60000;
+// judged against when the stats were fetched (cached up to 30 min), not now
+const faOnline = () => fa?.lastCheckin && (fa.fetchedAt || Date.now()) - fa.lastCheckin < 15 * 60000;
 function renderStatsHeader() {
   $('stLive').className = faOnline() ? 'live' : 'live off';
   $('stSum').textContent = fa ? `· ${faOnline() ? 'online' : 'offline'}${fa.rank ? ' · rank #' + fa.rank.toLocaleString() : ''}` : '· not set up';

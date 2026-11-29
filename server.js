@@ -1207,7 +1207,7 @@ async function faStats() {
   const days = Object.values(site.daily_stats || {}).sort((a, b) => a.date - b.date)
     .map(x => ({ date: +x.date, aircraft: x.idents || 0, positions: x.positions || 0 }));
   const data = {
-    user: d.username, link: url,
+    user: d.username, link: url, fetchedAt: Date.now(),
     lastCheckin: +site.last_checkin * 1000 || null,
     rank: +site.current_ranking || null, bestRank: d.top_user_ranking || null,
     airport: site.last_nearby_airport ? `${site.airport_fullname} (${site.last_nearby_airport})` : null,
