@@ -1093,6 +1093,8 @@
       <label class="chk" title="The FAA's temporary flight restrictions (VIP visits, stadiums, fires...) as red areas"><input type="checkbox" id="tfrOn" data-pref="TFRs" data-pref-group="Map options"> ⛔ TFRs</label>
       <label class="chk" title="The FAA's Special Use Airspace: restricted, prohibited, warning and alert areas and military operations areas. Not for navigation, and it doesn't show when an area is active."><input type="checkbox" id="suaOn" data-pref="Special Use Airspace" data-pref-group="Map options"> 🛡 Special Use Airspace</label>
       <label class="chk" title="The outlines of the FAA's air route traffic control centers (Miami Center, Jacksonville Center...): which center is watching the sky over each area"><input type="checkbox" id="artccOn" data-pref="ARTCC boundaries" data-pref-group="Map options"> 🗼 ARTCC boundaries</label>
+      <label class="chk" title="The US military's published air-to-air refueling tracks and anchors (from tar1090's map data). Not for navigation, and it doesn't show when one is in use."><input type="checkbox" id="a2aOn" data-pref="A2A refueling" data-pref-group="Map options"> ⛽ US A2A refueling</label>
+      <label class="chk" title="openAIP's aviation map drawn over yours: airspace, airports, navaids and reporting points, worldwide. Needs a free openAIP key in Settings, Map."><input type="checkbox" id="openaipOn" data-pref="openAIP" data-pref-group="Map options"> ✈ openAIP airspace</label>
       <label class="chk" title="Shade the part of the map where it's night right now"><input type="checkbox" id="nightOn" data-pref="Day/Night" data-pref-group="Map options"> 🌙 Day/Night</label>
       <label class="chk" title="Live rain radar on the map (US, refreshes every 5 minutes)"><input type="checkbox" id="wxOn" data-pref="Weather radar" data-pref-group="Map options"> 🌧 Show Weather</label>
       <label class="chk" title="Live rain radar for the whole world, from RainViewer (coarser than the US radar, refreshes every 5 minutes)"><input type="checkbox" id="wxWorld" data-pref="World rain radar" data-pref-group="Map options"> 🌍 World rain radar</label>
@@ -1108,7 +1110,7 @@
       <label class="chk" title="How the map looks"><span>🌍 Map</span>
         <select id="mapStyleSel" data-pref="Map style" data-pref-group="Map" class="chart-sel" aria-label="Map style">
           <option value="dark">Dark</option><option value="dark_dim">Dark, dimmer</option><option value="dark_darkest">Dark, darkest</option><option value="light">Light</option><option value="streets">Streets</option>
-          <option value="topo">Topographic</option><option value="satellite">Satellite</option><option value="osm">OpenStreetMap</option><option value="ofm_bright">OpenFreeMap Bright</option><option value="ofm_liberty">OpenFreeMap Liberty</option><option value="ofm_positron">OpenFreeMap Positron</option>
+          <option value="topo">Topographic</option><option value="satellite">Satellite</option><option value="osm">OpenStreetMap</option><option value="osm_de">OpenStreetMap DE</option><option value="ofm_bright">OpenFreeMap Bright</option><option value="ofm_liberty">OpenFreeMap Liberty</option><option value="ofm_positron">OpenFreeMap Positron</option>
           <option value="ofm_dark">OpenFreeMap Dark</option><option value="ofm_fiord">OpenFreeMap Fiord</option><option value="clouds">Satellite, yesterday's clouds</option>
         </select></label>
       <label class="chk" title="FAA aeronautical charts under the map (US). Not for navigation."><span>🗺 Chart</span>
@@ -1364,6 +1366,12 @@
           <option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour (default)</option><option value="180">3 hours</option>
         </select>
       </div>
+      <div class="place">
+        <h4>✈ openAIP airspace key</h4>
+        <p class="hint">For ✈ openAIP airspace in Map Options. Make a free account at <a href="https://www.openaip.net" target="_blank" rel="noopener">openaip.net</a>, open your profile's <b>API Clients</b>, create one, and paste its key here. The key stays on this PC; openAIP only sees which map tiles are asked for.</p>
+        <div class="where" id="aipCur"></div>
+        <div class="row"><input id="aipIn" placeholder="Paste your openAIP API key" autocomplete="off" spellcheck="false"><button id="aipClear" title="Remove the saved key">Remove</button></div>
+      </div>
     </section>
 
     <!-- More: updates and optional accounts -->
@@ -1379,8 +1387,8 @@
         <div class="where" id="aisCur"></div>
         <div class="row"><input id="aisIn" placeholder="Paste your AISStream API key" autocomplete="off" spellcheck="false"><button id="aisClear" title="Remove the saved key">Remove</button></div>
         <p class="hint">Your key stays on this PC (in settings.json). AISStream receives the area around your home so it can send the ships there.</p>
-        <label class="lbl" style="margin-top:10px" for="aishubIn">AISHub username <small>optional</small></label>
-        <input id="aishubIn" placeholder="Your AISHub username" autocomplete="off" spellcheck="false">
+        <label class="lbl" style="margin-top:10px" for="aishubIn">AISHub username or API key <small>optional</small></label>
+        <input id="aishubIn" placeholder="The username or API key AISHub emails you" autocomplete="off" spellcheck="false">
         <p class="hint">If you feed your own AIS receiver to <a href="https://www.aishub.net/" target="_blank" rel="noopener">AISHub</a>, their members' ships are added too, once a minute. It works on its own or alongside AISStream. AISHub receives your username and the area around your home.</p>
         <p class="hint" id="aishubMsg"></p>
         <label class="lbl" style="margin-top:6px">Cruise lines to watch worldwide</label>
@@ -1793,13 +1801,14 @@ const MAP_STYLES = { // value: [background, place names or null]
   topo: ['World_Topo_Map', null],
   satellite: ['World_Imagery', 'Reference/World_Boundaries_and_Places'],
   dark_dim: ['Canvas/World_Dark_Gray_Base', 'Canvas/World_Dark_Gray_Reference'], dark_darkest: ['Canvas/World_Dark_Gray_Base', 'Canvas/World_Dark_Gray_Reference'], // Esri Dark, dimmed: see MAP_DIM
-  osm: [null, null], clouds: [null, null], // not Esri: see OTHER_MAPS
+  osm: [null, null], osm_de: [null, null], clouds: [null, null], // not Esri: see OTHER_MAPS
   ofm_bright: [null, null], ofm_liberty: [null, null], ofm_positron: [null, null], ofm_dark: [null, null], ofm_fiord: [null, null], // OpenFreeMap: see OFM_STYLES
 };
 // Map styles from other providers: value -> [tile address, Leaflet options]
 const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const OTHER_MAPS = {
   osm: () => ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 16, className: 'osm-dim', attribution: OSM_CREDIT }],
+  osm_de: () => ['https://tile.openstreetmap.de/{z}/{x}/{y}.png', { maxZoom: 16, className: 'osm-dim', attribution: OSM_CREDIT + ', tiles by OpenStreetMap Germany' }],
   // NASA's satellite picture of yesterday (UTC), clouds and all: today's is only part-way round the world
   clouds: () => ['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/' + new Date(Date.now() - 864e5).toISOString().slice(0, 10) + '/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg',
     { maxNativeZoom: 9, maxZoom: 16, attribution: 'Imagery: NASA GIBS, VIIRS NOAA-20' }],
@@ -2170,6 +2179,36 @@ async function loadAirspace() {
 $('suaOn').addEventListener('change', e => { suaOn = e.target.checked; save('skySua', suaOn); loadAirspace(); });
 $('artccOn').addEventListener('change', e => { artccOn = e.target.checked; save('skyArtcc', artccOn); loadAirspace(); });
 setTimeout(loadAirspace, 2500);
+
+// ⛽ US A2A refueling: tar1090's map of the military refueling tracks (lines) and anchors (areas), fetched once when first turned on
+const A2A_URL = 'https://raw.githubusercontent.com/wiedehopf/tar1090/master/html/geojson/US_A2A_refueling.geojson';
+const a2aLayer = L.layerGroup();
+let a2aData = null;
+async function showA2a(on) {
+  save('skyA2a', on); $('a2aOn').checked = on;
+  if (!on) return map.removeLayer(a2aLayer);
+  if (!a2aData) {
+    try { a2aData = await fetch(A2A_URL).then(r => r.json()); } catch (e) { return; } // offline: stays off the map until it's ticked again
+    L.geoJSON(a2aData, { renderer: airRenderer, style: { color: '#7b78ff', weight: 2, fillColor: '#7b78ff', fillOpacity: .12 },
+      onEachFeature: (f, l) => l.bindTooltip(`<b>${esc(f.properties.name || 'Refueling track')}</b><small>Air-to-air refueling ${f.geometry.type === 'LineString' ? 'track' : 'anchor'} · not for navigation</small>`, { className: 'apt-tip', sticky: true }),
+    }).addTo(a2aLayer);
+  }
+  if ($('a2aOn').checked) a2aLayer.addTo(map);
+}
+$('a2aOn').addEventListener('change', e => showA2a(e.target.checked));
+if (load('skyA2a', false)) setTimeout(() => showA2a(true), 2500);
+
+// ✈ openAIP airspace tiles, through the app (/api/openaip) so the key never reaches the browser; drawn up to zoom 14
+const aipLayer = L.tileLayer('/api/openaip/{z}/{x}/{y}.png', { pane: 'airspace', maxNativeZoom: 14, maxZoom: 16, attribution: '<a href="https://www.openaip.net">openAIP</a>' });
+function showAip(on) {
+  save('skyOpenaip', on); $('openaipOn').checked = on;
+  if (on) aipLayer.addTo(map); else map.removeLayer(aipLayer);
+}
+$('openaipOn').addEventListener('change', e => {
+  if (e.target.checked && !cfg.openaipSet) { e.target.checked = false; toast('Add your free openAIP key in Settings → Map first.'); return; }
+  showAip(e.target.checked);
+});
+setTimeout(() => showAip(load('skyOpenaip', false) && !!cfg.openaipSet), 3000);
 
 // ---------- the sun: sunrise and sunset times, and where it's night right now ----------
 // The standard astronomical formulas (as used by NOAA's calculator), accurate to a minute or two.
@@ -4575,6 +4614,7 @@ async function openHome(focusHome, firstRun) {
   aisClear = false; $('aisIn').value = '';
   showAis();
   aeroClear = false; $('aeroIn').value = ''; showAero();
+  aipClear = false; $('aipIn').value = ''; showAip2();
   osClear = false; $('osId').value = $('osSecret').value = ''; showOs();
   // cruise lines to watch (none saved = all)
   $('cruiseLines').innerHTML = (cfg.cruiseLineOptions || []).map(n => `<label class="chk"><input type="checkbox" value="${esc(n)}"${!Array.isArray(cfg.cruiseLines) || cfg.cruiseLines.includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('');
@@ -4640,6 +4680,16 @@ function showAero() {
   if (document.activeElement !== $('aeroCapIn')) $('aeroCapIn').value = cfg.aeroCap ?? 1000;
   $('aeroUse').textContent = `Used this month: ${(cfg.aeroUsed || 0).toLocaleString()}`;
 }
+let aipClear = false;
+function showAip2() {
+  const el = $('aipCur'), typed = $('aipIn').value.trim();
+  el.className = 'where' + (aipClear || !cfg.openaipSet && !typed ? ' unset' : typed ? ' changed' : '');
+  el.innerHTML = aipClear ? 'The saved key will be removed when you click Save.'
+    : typed ? '🔑 New key entered <b style="color:var(--accent)">· click Save to use it</b>'
+    : cfg.openaipSet ? '🔑 Key saved (' + esc(cfg.openaipHint) + ')' : 'No key yet, so ✈ openAIP airspace is off.';
+}
+$('aipIn').addEventListener('input', () => { aipClear = false; showAip2(); });
+$('aipClear').onclick = () => { $('aipIn').value = ''; aipClear = !!cfg.openaipSet; showAip2(); };
 $('aeroIn').addEventListener('input', () => { aeroClear = false; showAero(); });
 $('aeroClear').onclick = () => { $('aeroIn').value = ''; aeroClear = !!cfg.aeroKeySet; showAero(); };
 $('aisIn').addEventListener('input', () => { aisClear = false; showAis(); });
@@ -4814,6 +4864,7 @@ $('saveHome').onclick = async () => {
     cruiseLines: (() => { const boxes = [...$('cruiseLines').querySelectorAll('input')]; return !boxes.length || boxes.every(c => c.checked) ? null : boxes.filter(c => c.checked).map(c => c.value); })(),
     ...($('aeroIn').value.trim() ? { aeroKey: $('aeroIn').value.trim() } : aeroClear ? { aeroKey: '' } : {}),
     ...($('aeroCapIn').value !== '' ? { aeroCap: +$('aeroCapIn').value } : {}),
+    ...($('aipIn').value.trim() ? { openaipKey: $('aipIn').value.trim() } : aipClear ? { openaipKey: '' } : {}),
     ...($('osId').value.trim() && $('osSecret').value.trim() ? { openskyId: $('osId').value.trim(), openskySecret: $('osSecret').value.trim() } : osClear ? { openskyId: '', openskySecret: '' } : {}),
     ...($('aisIn').value.trim() ? { aisKey: $('aisIn').value.trim() } : aisClear ? { aisKey: '' } : {}),
     aishubUser: $('aishubIn').value.trim(),
@@ -5151,6 +5202,9 @@ const CREDITS = [ // [group, name, what we use it for, link]
   ['Weather and airspace', 'NOAA Aviation Weather Center', 'airport weather (METARs)', 'https://aviationweather.gov'],
   ['Weather and airspace', 'NWS NEXRAD via Iowa Environmental Mesonet', 'US rain radar', 'https://mesonet.agron.iastate.edu'],
   ['Weather and airspace', 'RainViewer', 'world rain radar', 'https://www.rainviewer.com'],
+  ['Weather and airspace', 'openAIP', 'the openAIP airspace map (with your own key)', 'https://www.openaip.net'],
+  ['Weather and airspace', 'tar1090', 'the US air-to-air refueling tracks', 'https://github.com/wiedehopf/tar1090'],
+  ['Weather and airspace', 'OpenStreetMap Germany', 'the OpenStreetMap DE map', 'https://www.openstreetmap.de'],
   ['Weather and airspace', 'NOAA nowCOAST', 'infrared satellite', 'https://nowcoast.noaa.gov'],
   ['Weather and airspace', 'FAA', 'aeronautical charts, TFRs, Special Use Airspace and ARTCC boundaries (public domain)', 'https://www.faa.gov/air_traffic/flight_info/aeronav'],
   ['Ships', 'AISStream.io', 'live ship positions', 'https://aisstream.io'],
@@ -6117,6 +6171,7 @@ const TIPS = {
   '#osSecret': 'The client secret that goes with the client ID. It is stored only on this PC.',
   '#rxIn': 'The address of your own ADS-B receiver (PiAware, dump1090, readsb or tar1090) on your home network. Leave empty to use the internet only.',
   '#aeroCapIn': 'The most FlightAware AeroAPI requests the app makes in a month. 1,000 fits the free personal allowance.',
+  '#aipIn': 'Your free openAIP API key, for ✈ openAIP airspace in Map Options. It is stored only on this PC.',
   '#aeroIn': 'Your FlightAware AeroAPI key (not a FlightAware website login). It fills in the real route and times on the plane card. It is stored only on this PC.',
   '#faIn': 'Your FlightAware username, if you feed ADS-B data to FlightAware, to show your feeder stats.',
   '#contactIn': 'An email or web page, sent to the photo and plane-data sites as a courtesy so they can reach you if needed. Optional.',

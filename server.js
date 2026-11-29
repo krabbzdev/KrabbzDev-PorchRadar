@@ -1479,7 +1479,7 @@ const server = http.createServer(async (req, res) => {
       // Settings > More > Reset settings to default: every option back to how a fresh install starts. Home, office,
       // accounts, the ship key, cruise lines and favorites are kept unless "everything" is asked for.
       const b = JSON.parse(await readBody(req) || '{}');
-      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'localRx', 'localRxAuto', 'startZoom', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
+      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'localRx', 'localRxAuto', 'startZoom', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openaipKey', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
       const wasLan = !!settings.lanAccess;
       settings = Object.fromEntries(Object.entries(settings).filter(([k]) => keep.includes(k)));
       fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
@@ -1577,6 +1577,7 @@ const server = http.createServer(async (req, res) => {
         if ('aisKey' in b) { settings.aisKey = String(b.aisKey || '').trim().slice(0, 100); setTimeout(watchConnect, 2000); }
         if ('aishubUser' in b && /^[A-Za-z0-9_.@-]{0,60}$/.test(b.aishubUser || '')) { const changed = (b.aishubUser || '') !== aishubUser(); settings.aishubUser = b.aishubUser || ''; if (changed) setTimeout(aishubPoll, 1000); }
         if ('aeroKey' in b) { settings.aeroKey = String(b.aeroKey || '').trim().slice(0, 100); aeroCache.clear(); }
+        if ('openaipKey' in b) settings.openaipKey = String(b.openaipKey || '').trim().slice(0, 100);
         if ('aeroCap' in b) { const n = Math.round(Number(b.aeroCap)); if (Number.isFinite(n) && n >= 0) settings.aeroCap = Math.min(n, 1000000); }
         if ('openskyId' in b) { settings.openskyId = String(b.openskyId || '').trim().slice(0, 100); osToken = osLast = null; osBlockedUntil = 0; }
         if ('openskySecret' in b) { settings.openskySecret = String(b.openskySecret || '').trim().slice(0, 100); osToken = osLast = null; osBlockedUntil = 0; }
@@ -1594,6 +1595,7 @@ const server = http.createServer(async (req, res) => {
         cruiseLines: Array.isArray(settings.cruiseLines) ? settings.cruiseLines : null,
         cruiseLineOptions: CRUISE_BRANDS.filter(x => x[3]).map(x => x[1]), // lines with a fleet list to watch
         aeroUsed: aeroUsage().n, aeroCap: aeroCap(),
+        openaipSet: !!settings.openaipKey, openaipHint: settings.openaipKey && isLocalReq(req) ? '••••' + settings.openaipKey.slice(-4) : '',
         aeroKeySet: !!settings.aeroKey, aeroKeyHint: settings.aeroKey && isLocalReq(req) ? '••••' + settings.aeroKey.slice(-4) : '',
         openskySet: openskyKeySet(), openskyHint: settings.openskyId && isLocalReq(req) ? '••••' + settings.openskyId.slice(-4) : '',
         aishubUser: aishubUser(), aisKeySet: !!aisKey(), aisKeyHint: aisKey() && isLocalReq(req) ? '••••' + aisKey().slice(-4) : '',
@@ -1707,6 +1709,14 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/faa/download' && req.method === 'POST') { downloadFaa(); return send(res, 200, JSON.stringify(faaDl)); }
     if (url.pathname === '/api/faa/status') { const f = loadFaa(); return send(res, 200, JSON.stringify({ ...faaDl, loaded: !!f, built: f ? f.built : null, dataDate: f ? f.fileDate : null })); }
     if (url.pathname === '/api/airspace') return send(res, 200, JSON.stringify(airspace()));
+    const aip = url.pathname.match(/^\/api\/openaip\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})\.png$/);
+    if (aip) { // openAIP airspace tiles, passed through so the key stays in settings.json
+      if (!settings.openaipKey) return send(res, 404, '');
+      const r = await get(`https://api.tiles.openaip.net/api/data/openaip/${aip[1]}/${aip[2]}/${aip[3]}.png?apiKey=${encodeURIComponent(settings.openaipKey)}`, 10000).catch(() => null);
+      if (!r || r.status !== 200) return send(res, r?.status === 403 || r?.status === 401 ? 403 : 502, '');
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' });
+      return res.end(r.body);
+    }
     if (url.pathname === '/api/metars') {
       // ?bbox=south,west,north,east, rounded out to whole degrees and capped at about 8 x 10 degrees
       const [s, w, n, e] = (url.searchParams.get('bbox') || '').split(',').map(Number);
