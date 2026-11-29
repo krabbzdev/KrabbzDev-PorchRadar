@@ -699,6 +699,43 @@
   .results button:hover, .results button:focus-visible { border-color: var(--accent); }
   .results .msg { font-size: 12px; color: var(--muted); padding: 2px 2px; }
   .results .msg.err { color: #ffb547; }
+  /* Settings, 75.24: switch toggles, setting rows (name and note on the left, control on the right), a title per page */
+  :is(dialog.set-dlg, .layers-pop) input[type=checkbox]:not(.line-grid input) { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 36px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+    background: color-mix(in srgb, var(--muted) 45%, transparent); transition: background-color .18s cubic-bezier(.2, .8, .2, 1); }
+  :is(dialog.set-dlg, .layers-pop) input[type=checkbox]:not(.line-grid input)::before { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.45); transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+  :is(dialog.set-dlg, .layers-pop) input[type=checkbox]:not(.line-grid input):checked { background: var(--accent); }
+  :is(dialog.set-dlg, .layers-pop) input[type=checkbox]:not(.line-grid input):checked::before { transform: translateX(16px); }
+  :is(dialog.set-dlg, .layers-pop) input[type=checkbox]:not(.line-grid input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { :is(dialog.set-dlg, .layers-pop) input[type=checkbox], :is(dialog.set-dlg, .layers-pop) input[type=checkbox]::before { transition: none; } }
+  /* a switch sits at the right end of its line, like a phone's settings */
+  :is(dialog.set-dlg, .layers-pop) label.chk:has(> input[type=checkbox]):not(.line-grid label) { flex-direction: row-reverse; justify-content: space-between; gap: 14px; padding: 3px 0; }
+  .layers-pop label.chk:has(> input[type=checkbox]) { padding: 4px 2px; }
+  .layers-pop label.chk > span { white-space: nowrap; }
+  .set-body .pane-h { margin: 0 0 14px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+  .set-body .sgrp { margin: 22px 4px 8px; font: 600 13px Inter, sans-serif; color: var(--muted); }
+  .set-body .pane-h + section > .sgrp:first-child, .set-body section > .sgrp:first-child { margin-top: 2px; }
+  .srows { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 12px; overflow: hidden; }
+  .srow { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 16px; margin: 0; }
+  label.srow { cursor: pointer; }
+  label.srow:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+  .srow + .srow { border-top: 1px solid var(--line); }
+  .srow.sub { padding-top: 0; border-top: 0; }
+  .srow .sl { flex: 1; min-width: 0; }
+  .srow .sl b { display: block; font-size: 14px; font-weight: 600; color: var(--text); }
+  .srow .sl small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--muted); max-width: 60ch; }
+  dialog.set-dlg .srow > select { width: auto; min-width: 180px; max-width: 46%; flex: none; }
+  .srow .sval { display: flex; align-items: center; gap: 12px; width: min(260px, 46%); flex: none; }
+  .srow .sval input { flex: 1; min-width: 0; }
+  .srow .sval b { min-width: 58px; text-align: right; font: 600 13px var(--mono); font-variant-numeric: tabular-nums; }
+  .set-tabs button { display: flex; align-items: center; gap: 10px; }
+  .set-tabs button i { font-style: normal; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; font-size: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); flex: none; }
+  .set-tabs button.on i { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  @media (max-width: 700px) {
+    .srow:has(> select), .srow:has(> .sval) { flex-wrap: wrap; }
+    dialog.set-dlg .srow > select, .srow .sval { width: 100%; max-width: none; }
+    .set-tabs button i { display: none; }
+  }
   details.more { margin: 2px 0 6px; }
   details.more > summary, details.place.opt > summary { cursor: pointer; color: var(--accent); font-size: 13px; list-style: none; padding: 2px 0 8px; }
   details.more > summary::before, details.place.opt > summary::before { content: '▸ '; }
@@ -1208,27 +1245,25 @@
       <li><b>Watch the map.</b> Planes inside your blue circle are listed on the left. One passing right overhead opens a full-screen close-up.</li>
     </ol></div>
   <div class="set-tabs" role="tablist">
-    <h6 class="tab-g">You</h6>
-    <button role="tab" data-tab="loc" class="on">📍 Home</button>
-    <button role="tab" data-tab="alerts">🔔 Alerts</button>
-    <h6 class="tab-g">Map and look</h6>
-    <button role="tab" data-tab="map">🗺 Map lines</button>
-    <button role="tab" data-tab="display">🖥 Look</button>
-    <h6 class="tab-g">Extra data</h6>
-    <button role="tab" data-tab="ships">🚢 Ships</button>
-    <button role="tab" data-tab="flights">✈️ Flights</button>
-    <button role="tab" data-tab="faa">📋 FAA records</button>
-    <button role="tab" data-tab="feeder">📡 Feeder</button>
-    <h6 class="tab-g">The app</h6>
-    <button role="tab" data-tab="network">🌐 Network</button>
-    <button role="tab" data-tab="updates">⬆ Updates</button>
-    <button role="tab" data-tab="news">✨ What's new</button>
-    <button role="tab" data-tab="help">❓ Help</button>
-    <button role="tab" data-tab="credits">🙏 Credits</button>
-    <button role="tab" data-tab="reset">↺ Reset</button>
+    <h6 class="tab-g">General</h6>
+    <button role="tab" data-tab="loc" class="on"><i>📍</i>Home</button>
+    <button role="tab" data-tab="display"><i>🎨</i>Look</button>
+    <button role="tab" data-tab="planes"><i>✈️</i>Planes</button>
+    <button role="tab" data-tab="map"><i>🗺</i>Map</button>
+    <button role="tab" data-tab="alerts"><i>🔔</i>Alerts</button>
+    <h6 class="tab-g">Data sources</h6>
+    <button role="tab" data-tab="feeder"><i>📡</i>Receiver &amp; feeder</button>
+    <button role="tab" data-tab="ships"><i>🚢</i>Ships</button>
+    <button role="tab" data-tab="flights"><i>🛫</i>Flight data</button>
+    <h6 class="tab-g">App</h6>
+    <button role="tab" data-tab="network"><i>🌐</i>Network</button>
+    <button role="tab" data-tab="updates"><i>⬆</i>Updates</button>
+    <button role="tab" data-tab="help"><i>❓</i>Help &amp; credits</button>
+    <button role="tab" data-tab="reset"><i>↺</i>Reset</button>
   </div>
 
   <div class="set-body">
+    <h3 class="pane-h" id="paneTitle">Home</h3>
     <!-- Location: home (required) and an optional second place -->
     <section data-pane="loc">
       <div class="place" id="homePlace">
@@ -1267,26 +1302,21 @@
 
     <!-- Alerts: the spoken announcement -->
     <section data-pane="alerts" hidden>
-      <div class="place">
-        <h4>⭕ Overhead distance</h4>
-        <p class="hint">How close a plane has to pass to set off the overhead alerts: the full-screen close-up and the voice. It's the red dashed circle around home on the map, and changes as you drag.</p>
-        <div class="row" style="align-items:center"><input type="range" id="alertMiIn" data-pref="Overhead distance" data-pref-group="Alerts and sound" data-pref-unit=" mi" min="0.2" max="5" step="0.1" aria-label="Overhead distance in miles"><b id="alertMiVal" style="min-width:64px;text-align:right;font-family:var(--mono)"></b></div>
+      <h5 class="sgrp">When to alert</h5>
+      <div class="srows">
+        <div class="srow"><div class="sl"><b>Overhead distance</b><small>How close a plane passes to set off the close-up and the voice. The red dashed circle on the map.</small></div>
+          <div class="sval"><input type="range" id="alertMiIn" data-pref="Overhead distance" data-pref-group="Alerts and sound" data-pref-unit=" mi" min="0.2" max="5" step="0.1" aria-label="Overhead distance in miles"><b id="alertMiVal"></b></div></div>
+        <div class="srow"><div class="sl"><b>Emergency bar distance</b><small>Planes squawking 7500, 7600 or 7700 within this distance show in the red bar at the top.</small></div>
+          <div class="sval"><input type="range" id="emergNmIn" min="5" max="40" step="5" aria-label="Emergency bar distance in nautical miles" data-pref="Emergency bar distance" data-pref-group="Alerts and sound" data-pref-unit=" nm"><b id="emergNmVal"></b></div></div>
+        <label class="srow"><div class="sl"><b>Quiet hours</b><small>No chime or voice between these times. The close-up and pop-ups still show.</small></div>
+          <input type="checkbox" id="quietOn" data-pref="Quiet hours" data-pref-group="Alerts and sound"></label>
+        <div class="srow sub"><div class="sl"><small>From</small></div><div class="row" style="align-items:center;gap:10px"><input type="time" id="quietFrom" aria-label="Quiet hours start" title="When the quiet hours start" style="width:auto;margin:0"><span>to</span><input type="time" id="quietTo" aria-label="Quiet hours end" title="When the quiet hours end. An end earlier than the start means the next morning." style="width:auto;margin:0"><b id="quietNow" style="font-size:12px;color:var(--muted)"></b></div></div>
       </div>
-      <div class="place">
-        <h4>🌙 Quiet hours</h4>
-        <label class="chk" title="Between these times the chime and the voice stay silent. The full-screen close-up and the pop-ups still show."><input type="checkbox" id="quietOn" data-pref="Quiet hours" data-pref-group="Alerts and sound"> No chime or voice between these times</label>
-        <div class="row" style="align-items:center;gap:10px;margin-top:8px"><input type="time" id="quietFrom" aria-label="Quiet hours start" title="When the quiet hours start" style="width:auto"><span>to</span><input type="time" id="quietTo" aria-label="Quiet hours end" title="When the quiet hours end. An end earlier than the start means the next morning." style="width:auto"><b id="quietNow" style="font-size:12px;color:var(--muted)"></b></div>
-        <p class="hint">The close-up and the pop-ups still appear. Times use this device's clock.</p>
-      </div>
+      <p class="hint">To turn the alerts on or off, use <b>🔔 Alerts</b> at the top of the page. Times use this device&#39;s clock.</p>
       <div class="place">
         <h4>👀 Watch list</h4>
         <p class="hint">Get a pop-up and a spoken heads-up when a plane you care about is anywhere in range. Type words separated by commas: an aircraft type or code (747, B52, blimp), an owner or airline (Coast Guard, NASA), a flight or tail number, or the words <b>military</b> or <b>helicopter</b>.</p>
         <textarea id="watchIn" rows="2" spellcheck="false" style="width:100%;resize:vertical" placeholder="military, 747, Coast Guard, N1932K" aria-label="Watch list"></textarea>
-      </div>
-      <div class="place">
-        <h4>🚨 Emergency bar distance</h4>
-        <p class="hint">The red bar at the top of the page shows planes with an emergency (squawk 7500, 7600 or 7700, or an emergency status) that are within this distance of home. Planes farther away don't set it off.</p>
-        <div class="row" style="align-items:center"><input type="range" id="emergNmIn" min="5" max="40" step="5" aria-label="Emergency bar distance in nautical miles" data-pref="Emergency bar distance" data-pref-group="Alerts and sound" data-pref-unit=" nm"><b id="emergNmVal" style="min-width:64px;text-align:right;font-family:var(--mono)"></b></div>
       </div>
       <div class="place">
         <h4>🗣 Announcement voice</h4>
@@ -1302,72 +1332,76 @@
         <p class="hint" id="voiceStatus" style="margin-top:6px"></p>
         <p class="hint" style="margin-top:8px"><b>Kokoro</b> voices sound the most natural and are made right on this PC. Heart is the default: it downloads by itself the first time the app opens (about 90 to 300 MB, once) and the browser keeps it. The browser's own voices are instant; Edge's "Natural" ones only work when Microsoft's speech service can be reached. Each browser remembers its own choice.</p>
       </div>
-      <p class="hint">To turn the alerts on or off, use <b>Overhead Plane Alert</b> and <b>🔔 Sound</b> at the top of the page.</p>
     </section>
 
-    <!-- Display -->
+    <!-- Look -->
     <section data-pane="display" hidden>
-      <div class="place">
-        <h4>🔍 Size of everything</h4>
-        <p class="hint">Make text, buttons and panels bigger or smaller. Handy on a TV or wall screen. Changes right away.</p>
-        <select id="uiScale" data-pref="Size of everything" data-pref-group="Display">
-          <option value="0.75">75% (smaller)</option><option value="0.9">90%</option><option value="1">100% (normal)</option><option value="1.1">110%</option>
-          <option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200% (biggest)</option>
-        </select>
+      <h5 class="sgrp">Screen</h5>
+      <div class="srows">
+        <div class="srow"><div class="sl"><b>Size of everything</b><small>Bigger text, buttons and panels for a TV or wall screen.</small></div>
+          <select id="uiScale" data-pref="Size of everything" data-pref-group="Display" aria-label="Size of everything">
+            <option value="0.75">75% (smaller)</option><option value="0.9">90%</option><option value="1">100% (normal)</option><option value="1.1">110%</option>
+            <option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200% (biggest)</option>
+          </select></div>
+        <div class="srow"><div class="sl"><b>Theme</b><small>Daylight also switches a Dark map to Light, and back.</small></div>
+          <select id="themeSel" data-pref="Theme" data-pref-group="Display" aria-label="Theme">
+            <option value="midnight">Midnight</option><option value="daylight">Daylight</option><option value="radar">Radar (default)</option><option value="dusk">Dusk</option><option value="soft">Soft Midnight</option>
+          </select></div>
+        <label class="srow"><div class="sl"><b>Big stat cards</b><small>Off: one slim strip of pills under the top bar.</small></div>
+          <input type="checkbox" id="bigStats" data-pref="Big stat cards" data-pref-group="Display"></label>
+        <div class="srow"><div class="sl"><b>Start zoom</b><small>Where the map starts, and where the zoom % button returns. 100% shows your whole radius.</small></div>
+          <select id="startZoom" data-pref="Start zoom" data-pref-group="Display" aria-label="Start zoom">
+            <option value="0">100% (whole radius)</option><option value="1">200%</option><option value="2">400%</option><option value="3">800%</option>
+          </select></div>
       </div>
-      <div class="place">
-        <h4>🗺 Start zoom</h4>
-        <p class="hint">How close the map starts, and where clicking the zoom % beside + and − takes it back to. 100% shows your whole Tracker Radius; 400% is four times closer.</p>
-        <select id="startZoom" data-pref="Start zoom" data-pref-group="Display">
-          <option value="0">100% (whole radius)</option><option value="1">200%</option><option value="2">400%</option><option value="3">800%</option>
-        </select>
+      <h5 class="sgrp">Plane movement</h5>
+      <div class="srows">
+        <div class="srow"><div class="sl"><b>Map updates every</b><small>1 second only helps with your own receiver; the internet feed changes about every 4 seconds.</small></div>
+          <div class="sval"><input type="range" id="refreshIn" data-pref="Map updates every" data-pref-group="Display" data-pref-unit=" s" min="1" max="10" step="1" aria-label="Map updates every so many seconds"><b id="refreshVal"></b></div></div>
+        <label class="srow"><div class="sl"><b>Glide planes smoothly</b><small>Off: planes stay still and step to each new spot. Easier on the eyes for some.</small></div>
+          <input type="checkbox" id="smoothIn" data-pref="Smooth plane movement" data-pref-group="Display"></label>
       </div>
-      <div class="place">
-        <h4>🎞 Plane movement</h4>
-        <p class="hint">If moving planes are uncomfortable to watch, turn off the glide (planes then stay still and step to each new spot) or update the map less often.</p>
-        <div class="row" style="align-items:center"><input type="range" id="refreshIn" data-pref="Map updates every" data-pref-group="Display" data-pref-unit=" s" min="1" max="10" step="1" aria-label="Map updates every so many seconds"><b id="refreshVal" style="min-width:110px;text-align:right;font-family:var(--mono)"></b></div>
-        <label class="chk" title="Planes slide smoothly to each new position. Off: they stay still between updates and step to the new spot."><input type="checkbox" id="smoothIn" data-pref="Smooth plane movement" data-pref-group="Display"> Glide planes smoothly between updates</label>
-        <p class="hint">1 second only helps with your own receiver; the internet feed changes about every 4 seconds. The overhead close-up always updates every second.</p>
+      <p class="hint">The overhead close-up always updates every second.</p>
+    </section>
+
+    <!-- Planes: units, time, colours and which planes show -->
+    <section data-pane="planes" hidden>
+      <h5 class="sgrp">Units and time</h5>
+      <div class="srows">
+        <div class="srow"><div class="sl"><b>Units</b><small>For speeds and distances, and what the voice says. Altitudes stay in feet, as pilots and controllers use.</small></div>
+          <select id="unitsSel" data-pref="Units" data-pref-group="Display" aria-label="Units">
+            <option value="pilot">Pilot: knots, nautical miles</option><option value="everyday">Everyday: mph, miles</option><option value="metric">Metric: km/h, km</option>
+          </select></div>
+        <label class="srow"><div class="sl"><b>Times in UTC</b><small>Clock times as UTC (Zulu), the way pilots and flight plans give them. Off: this device's own time.</small></div>
+          <input type="checkbox" id="utcIn" data-pref="Times in UTC" data-pref-group="Display"></label>
       </div>
-      <div class="place">
-        <h4>🎨 Theme</h4>
-        <p class="hint">The colours of the dashboard. Changes right away. Daylight also switches the map to the Light style (and the others back to Dark) when the map is on one of those two; other map styles stay as you set them.</p>
-        <select id="themeSel" data-pref="Theme" data-pref-group="Display">
-          <option value="midnight">Midnight</option><option value="daylight">Daylight</option><option value="radar">Radar (default)</option><option value="dusk">Dusk</option><option value="soft">Soft Midnight</option>
-        </select>
-      </div>
-      <div class="place">
-        <h4>📊 Stat cards</h4>
-        <label class="chk" title="Show the stats under the top bar as big cards with the detail line. Off: one slim strip of pills."><input type="checkbox" id="bigStats" data-pref="Big stat cards" data-pref-group="Display"> Big stat cards</label>
-      </div>
-      <div class="place">
-        <h4>📏 Units</h4>
-        <label class="chk"><input type="checkbox" id="nauticalIn" data-pref="Pilot units (knots, nautical miles)" data-pref-group="Display"> Pilot units: speeds in knots, distances in nautical miles</label>
-        <p class="hint">Off: miles per hour and miles. Altitudes are always in feet. The voice uses the same units.</p>
+      <h5 class="sgrp">On the map</h5>
+      <div class="srows">
+        <label class="srow"><div class="sl"><b>Colour planes by altitude</b><small>Low is warm, high is cool. Off: every plane is one blue.</small></div>
+          <input type="checkbox" id="colorIn" data-pref="Colour planes by altitude" data-pref-group="Display"></label>
+        <label class="srow"><div class="sl"><b>Ground vehicles</b><small>Fire trucks, tugs and other airport vehicles that send ADS-B.</small></div>
+          <input type="checkbox" id="groundIn" data-pref="Ground vehicles" data-pref-group="Display"></label>
+        <label class="srow"><div class="sl"><b>Auto-select the closest plane</b><small>When no plane is open, open the closest one in your circle. Turn off to browse freely.</small></div>
+          <input type="checkbox" id="autoSelIn" data-pref="Auto-select closest plane" data-pref-group="Display"></label>
       </div>
     </section>
-    <!-- Map lines: how the sweep and the lines behind planes look -->
+
+    <!-- Map: how the sweep and the lines behind planes look, and the openAIP key -->
     <section data-pane="map" hidden>
-      <p class="hint">Turn these on or off in 🗺 Map Options on the main page. Here you set how they look.</p>
-      <div class="place">
-        <h4>📡 Radar sweep strength</h4>
-        <p class="hint">How strong the beam looks when 📡 Radar sweep is on (Map Options). Lower is fainter. Changes right away.</p>
-        <div class="row" style="align-items:center"><input type="range" id="sweepStrIn" min="0.1" max="1" step="0.05" aria-label="Radar sweep strength" data-pref="Radar sweep strength" data-pref-group="Display" data-pref-scale="100" data-pref-unit="%"><b id="sweepStrVal" style="min-width:64px;text-align:right;font-family:var(--mono)"></b></div>
+      <p class="hint">Turn layers on or off in 🗺 Map Options on the main page. Here you set how they look. Changes show right away.</p>
+      <h5 class="sgrp">Lines and sweep</h5>
+      <div class="srows">
+        <div class="srow"><div class="sl"><b>Radar sweep strength</b><small>How bright the 📡 Radar sweep beam is.</small></div>
+          <div class="sval"><input type="range" id="sweepStrIn" min="0.1" max="1" step="0.05" aria-label="Radar sweep strength" data-pref="Radar sweep strength" data-pref-group="Display" data-pref-scale="100" data-pref-unit="%"><b id="sweepStrVal"></b></div></div>
+        <div class="srow"><div class="sl"><b>Line strength</b><small>How strong the 〰 Flight history lines and ↝ Plane tails are.</small></div>
+          <div class="sval"><input type="range" id="trailStrIn" min="0.05" max="1" step="0.05" aria-label="Trail strength" data-pref="Trail strength" data-pref-group="Display" data-pref-scale="100" data-pref-unit="%"><b id="trailStrVal"></b></div></div>
+        <div class="srow"><div class="sl"><b>Flight history length</b><small>How far back the 〰 lines go. The app keeps 3 hours and starts again when it restarts.</small></div>
+          <select id="trailMinsIn" data-pref="Trail length" data-pref-group="Display" aria-label="Trail length">
+            <option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour (default)</option><option value="180">3 hours</option>
+          </select></div>
       </div>
+      <h5 class="sgrp">openAIP airspace</h5>
       <div class="place">
-        <h4>〰 Line strength</h4>
-        <p class="hint">How strong the lines behind planes look on the map: the 〰 Flight history lines and the ↝ Plane tails (both in Map Options). Lower is fainter. Changes right away.</p>
-        <div class="row" style="align-items:center"><input type="range" id="trailStrIn" min="0.05" max="1" step="0.05" aria-label="Trail strength" data-pref="Trail strength" data-pref-group="Display" data-pref-scale="100" data-pref-unit="%"><b id="trailStrVal" style="min-width:64px;text-align:right;font-family:var(--mono)"></b></div>
-      </div>
-      <div class="place">
-        <h4>〰 Flight history length</h4>
-        <p class="hint">How far back the 〰 Flight history lines go (Map Options). Shorter keeps the map cleaner. Changes right away. The app only remembers the last 3 hours, and starts counting again whenever it restarts.</p>
-        <select id="trailMinsIn" data-pref="Trail length" data-pref-group="Display" style="width:100%" aria-label="Trail length">
-          <option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour (default)</option><option value="180">3 hours</option>
-        </select>
-      </div>
-      <div class="place">
-        <h4>✈ openAIP airspace key</h4>
         <p class="hint">For ✈ openAIP airspace in Map Options. Make a free account at <a href="https://www.openaip.net" target="_blank" rel="noopener">openaip.net</a>, open your profile's <b>API Clients</b>, create one, and paste its key here. The key stays on this PC; openAIP only sees which map tiles are asked for.</p>
         <div class="where" id="aipCur"></div>
         <div class="row"><input id="aipIn" placeholder="Paste your openAIP API key" autocomplete="off" spellcheck="false"><button id="aipClear" title="Remove the saved key">Remove</button></div>
@@ -1416,9 +1450,6 @@
         <div class="row"><input id="osSecret" type="password" placeholder="OpenSky client secret" autocomplete="off" spellcheck="false"><button id="osClear" title="Remove the saved client">Remove</button></div>
         <p class="hint">When it is used, your home area (a box around your Tracker Radius) is sent to OpenSky. The client ID and secret stay on this PC (in settings.json).</p>
       </div>
-    
-    </section>
-    <section data-pane="faa" hidden>
       <div class="place">
         <h4>📋 FAA owner records <small>optional</small></h4>
         <p class="hint">The full FAA record for US planes (co-owners, city and state, serial number, registration dates). The app downloads the registry for you (a small file from GitHub, or the FAA's own 73 MB file) once and keeps it in its own folder. It never updates itself: press the button again whenever you want newer records.</p>
@@ -1446,22 +1477,24 @@
       </div>
     </section>
     <section data-pane="network" hidden>
+      <div class="srows">
+        <label class="srow"><div class="sl"><b>Open on other devices</b><small>Let phones, tablets and TVs on your home Wi-Fi open the dashboard.</small></div>
+          <input type="checkbox" id="lanIn"></label>
+      </div>
       <div class="place">
-        <h4>🌐 Network</h4>
-        <label class="chk"><input type="checkbox" id="lanIn"> Let other devices on my home network open the dashboard</label>
         <p class="hint" id="lanHint">Off: only this PC can open it. On: phones, tablets and TVs on the same Wi-Fi can open it in their browser too. They can watch, but only this PC can change settings, favorites or updates. The first time, Windows may show a firewall popup asking to allow <b>Node.js JavaScript Runtime</b> (the app is built on Node.js): tick <b>Private networks</b> and click <b>Allow access</b>. If you missed it, other devices can't connect until you allow it in Windows Security → Firewall &amp; network protection → Allow an app through firewall. Only turn this on at home, not on public Wi-Fi.</p>
         <div class="where" id="lanUrls" hidden></div>
       </div>
     </section>
     <section data-pane="updates" hidden>
+      <div class="srows">
+        <label class="srow"><div class="sl"><b>Install updates automatically</b><small>The app checks every hour.</small></div>
+          <input type="checkbox" id="autoUpd"></label>
+      </div>
       <div class="place">
-        <h4>⬆ Updates</h4>
         <div class="where" id="updCur"></div>
-        <label class="chk" style="margin:4px 0 8px"><input type="checkbox" id="autoUpd"> Install updates automatically</label>
         <div class="acts left"><button id="updCheck">Check for updates</button><button id="updInstall" class="primary" style="display:none">Install now</button></div>
       </div>
-    </section>
-    <section data-pane="news" hidden>
       <div class="place">
         <h4>🆕 What's new</h4>
         <p class="hint">The changes in the latest versions of Porch Radar</p>
@@ -1476,13 +1509,11 @@
         <div class="row"><button type="button" id="fbOpen">💡 Send feedback…</button><button type="button" id="debugEmail">✉ Email debug log…</button><a class="btn-link" id="debugDownload" href="/api/debuglog" download>⬇ Download it instead</a></div>
         <p class="hint" id="debugMsg" style="margin-top:6px"></p>
       </div>
-    </section>
-    <section data-pane="credits" hidden>
       <div class="place">
         <h4>🙏 Credits</h4>
         <p class="hint">Porch Radar is built on free data and open tools from many people and organizations. Thank you to every one of them. Each has its own terms, and this project is for personal, non-commercial use.</p>
         <div id="creditsList"></div>
-        <div class="row"><a class="btn-link" href="https://github.com/krabbzdev/KrabbzDev-PorchRadar#data-sources-and-credits" target="_blank" rel="noopener">📜 The same list on GitHub ↗</a>
+        <div class="row"><a class="btn-link" href="https://github.com/krabbzdev/KrabbzDev-PorchRadar#data-sources-and-credits" target="_blank" rel="noopener">📜 The same list on GitHub ↗</a></div>
       </div>
     </section>
     <section data-pane="reset" hidden>
@@ -1717,9 +1748,17 @@ window.addEventListener('unhandledrejection', e => reportError('Unhandled: ' + (
 
 // ---------- units: miles and mph, or nautical miles and knots like pilots use (Settings > Display > Units) ----------
 // Everything is worked out in statute miles and knots (what the feed gives); these only change what's shown.
-var nautical = load('skyNautical', true); // pilot units unless switched off
-function speedTxt(kt, html) { if (kt == null) return ''; const [v, u] = nautical ? [Math.round(kt), 'kt'] : [Math.round(kt * 1.15078), 'mph']; return html ? `${v} <em>${u}</em>` : `${v} ${u}`; }
-function distTxt(mi, dp = 1) { if (mi == null) return ''; return nautical ? `${+(mi / 1.15078).toFixed(dp)} nm` : `${+mi.toFixed(dp)} mi`; }
+// Settings > Planes > Units: pilot (knots, nautical miles), everyday (mph, miles) or metric (km/h, km). Altitudes stay in feet.
+var units = load('skyUnits', load('skyNautical', true) ? 'pilot' : 'everyday');
+var nautical = units === 'pilot';
+const KMH = 1.852, KM = 1.609344;
+function speedTxt(kt, html) { if (kt == null) return ''; const [v, u] = units === 'pilot' ? [Math.round(kt), 'kt'] : units === 'metric' ? [Math.round(kt * KMH), 'km/h'] : [Math.round(kt * 1.15078), 'mph']; return html ? `${v} <em>${u}</em>` : `${v} ${u}`; }
+function distTxt(mi, dp = 1) { if (mi == null) return ''; return units === 'pilot' ? `${+(mi / 1.15078).toFixed(dp)} nm` : units === 'metric' ? `${+(mi * KM).toFixed(dp)} km` : `${+mi.toFixed(dp)} mi`; }
+const speedOther = kt => units === 'pilot' ? Math.round(kt * 1.15078) + ' mph' : Math.round(kt) + ' kt'; // the second unit shown under a speed
+// Settings > Planes: clock times in UTC (Zulu, as pilots use), plane colours, ground vehicles, auto-select
+var utcTimes = load('skyUtc', false), colorPlanes = load('skyColorPlanes', true), showGround = load('skyGround', true), autoSel = load('skyAutoSel', false);
+const hm = d => new Date(d).toLocaleTimeString([], utcTimes ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' } : { hour: 'numeric', minute: '2-digit' }) + (utcTimes ? 'Z' : '');
+const hms = d => new Date(d).toLocaleTimeString([], utcTimes ? { hourCycle: 'h23', timeZone: 'UTC' } : {}) + (utcTimes ? 'Z' : '');
 
 // ---------- pilots' numbers ----------
 const fpmTxt = vr => vr == null ? '' : vr === 0 ? 'Level' : `${vr > 0 ? '+' : '−'}${Math.abs(vr).toLocaleString()} ft/min ${vr > 0 ? 'climbing' : 'descending'}`;
@@ -1780,6 +1819,7 @@ const compass = d => ['N','NE','E','SE','S','SW','W','NW'][Math.round(d / 45) % 
 function altColor(alt) {
   if (alt === 'ground') return '#9aa4bf';
   if (alt == null) return '#cfd6e6';
+  if (!colorPlanes) return '#5aa9ff'; // Settings > Planes > Colour planes by altitude, off
   // low = warm, high = cool, roughly like tar1090
   const t = Math.max(0, Math.min(1, alt / 40000));
   return `hsl(${Math.round(20 + t * 260)}, 85%, 60%)`;
@@ -2241,7 +2281,7 @@ function sunTimes(lat, lon, date = new Date()) {
   const w = Math.acos(cosW), set = J2000 + 0.0009 + (w + lw) / (2 * Math.PI) + n + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
   return { rise: toDate(noon - (set - noon)), set: toDate(set), noon: toDate(noon) };
 }
-const clockTxt = d => d ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+const clockTxt = d => d ? hm(d) : '';
 
 // Day/night line: the night side of the earth shaded, redrawn every 5 minutes (🌙 Day/Night in the top bar)
 map.createPane('night').style.zIndex = 340; // under the weather radar and everything else
@@ -2925,6 +2965,7 @@ function update(list) {
     if (raw.lat == null || raw.lon == null) continue;
     const a = normalize(raw);
     if (a.seenPos > 60) continue;
+    if (!showGround && /^C[12]$/.test(a.category)) continue; // emitter category C1/C2: airport emergency and service vehicles
     if (!KIND_ON[planeKind(a)] && !emergencyOf(a) && !isHot(a)) continue; // hidden by the Personal / Commercial / Military buttons (emergencies, favorites and Watch list matches always show)
     a.dist = home ? distMi(home, [a.lat, a.lon]) : null;
     a.brg = home ? bearing(home, [a.lat, a.lon]) : null;
@@ -2987,7 +3028,9 @@ function update(list) {
   trackWallSeen();
   updateFavBar();
   updateEmergencyBar();
-  render();
+  // Settings > Planes > Auto-select: with nothing open (or the open plane gone), open the closest plane in the circle
+  const near = autoSel && home && (!selected || !tracks.has(selected)) && rows.filter(a => a.inside).sort((a, b) => a.dist - b.dist)[0];
+  if (near) select(near.hex); else render();
 }
 
 let current = [];
@@ -3385,12 +3428,12 @@ const cityAndCode = s => { const c = (s || '').match(/\(([A-Z0-9]{3,4})\)\s*$/);
 const COMPASS_WORDS = { N: 'north', NE: 'north east', E: 'east', SE: 'south east', S: 'south', SW: 'south west', W: 'west', NW: 'north west' };
 const SAY_TAGS = { // name: [example for the Test button, value for a plane]
   type: ['Boeing 737', a => modelOf(a).replace(/-/g, ' ')], // "A-320" reads more naturally as "A 320"
-  speed: ['280 miles per hour', a => a.gs == null ? '' : nautical ? Math.round(a.gs) + ' knots' : Math.round(a.gs * 1.15078) + ' miles per hour'],
+  speed: ['280 miles per hour', a => a.gs == null ? '' : units === 'pilot' ? Math.round(a.gs) + ' knots' : units === 'metric' ? Math.round(a.gs * KMH) + ' kilometres per hour' : Math.round(a.gs * 1.15078) + ' miles per hour'],
   altitude: ['3,500 feet', a => typeof a.alt === 'number' ? a.alt.toLocaleString() + ' feet' : ''],
   destination: ['going to Orlando, M C O', a => { const to = routeParts(a).to; return to ? 'going to ' + cityAndCode(to) : ''; }],
   from: ['Tampa, T P A', a => cityAndCode(routeParts(a).from)],
   airline: ['Southwest Airlines', a => airlineOf(a)],
-  distance: ['0.4 miles away', a => a.dist == null ? '' : nautical ? +(a.dist / 1.15078).toFixed(1) + ' nautical miles away' : +a.dist.toFixed(1) + ' miles away'],
+  distance: ['0.4 miles away', a => a.dist == null ? '' : units === 'pilot' ? +(a.dist / 1.15078).toFixed(1) + ' nautical miles away' : units === 'metric' ? +(a.dist * KM).toFixed(1) + ' kilometres away' : +a.dist.toFixed(1) + ' miles away'],
   direction: ['to the north east', a => a.brg != null ? 'to the ' + COMPASS_WORDS[compass(a.brg)] : ''],
   tail: ['N 2 1 9 N V', a => (a.reg || '').replace(/[^A-Za-z0-9]/g, '').split('').join(' ')], // spelled out so the voice reads each character
   heading: ['flying south east', a => a.track != null ? 'flying ' + COMPASS_WORDS[compass(a.track)] : ''],
@@ -3599,7 +3642,7 @@ function drawTakeover(a) {
     <div class="to-main">
       <div class="to-strip2">
         <div><em>Altitude</em><b>${esc(fmtAlt(a.alt))}</b>${fpmTxt(a.vr) ? `<span>${fpmTxt(a.vr)}</span>` : ''}</div>
-        <div><em>Speed</em><b>${speedTxt(a.gs) || '—'}</b>${a.gs != null ? `<span>${nautical ? Math.round(a.gs * 1.15078) + ' mph' : Math.round(a.gs) + ' kt'}</span>` : ''}</div>
+        <div><em>Speed</em><b>${speedTxt(a.gs) || '—'}</b>${a.gs != null ? `<span>${speedOther(a.gs)}</span>` : ''}</div>
         <div><em>Heading</em><b>${a.track != null ? String(Math.round(a.track) % 360).padStart(3, '0') + '° ' + compass(a.track) : '—'}</b></div>
         <div><em>From home${infoBtn('Distance')}</em><b>${distTxt(a.dist, 2)} ${compass(a.brg)}</b>${infoText('Distance')}</div>
         <div><em>Squawk${infoBtn('Squawk')}</em><b>${esc(a.squawk || '—')}</b>${SQUAWK_MEANS[a.squawk] ? `<span>${SQUAWK_MEANS[a.squawk]}</span>` : ''}${infoText('Squawk')}</div>
@@ -4026,7 +4069,7 @@ function renderRegLive(hex) {
   const mins = togo != null && a.alt !== 'ground' && a.gs > 60 ? togo / (a.gs * 1.15078) * 60 : null;
   const etaTxt = m => m < 1 ? 'under a minute' : m < 60 ? Math.round(m) + ' min' : Math.floor(m / 60) + ' h ' + Math.round(m % 60) + ' min';
   const codeOf = p => (p?.label.match(/\(([^)]+)\)$/) || [])[1] || '', cityOf = p => (p?.label || '').replace(/\s*\([^)]*\)$/, '');
-  const clock = t => t ? new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null, ae = r.aero;
+  const clock = t => t ? hm(t) : null, ae = r.aero;
   // the big header: where from, a progress bar, where to (like Flightradar24's card)
   const flown = r.from && r.to && !r.guessed ? distMi(r.from.pos, [a.lat, a.lon]) : null, pct = flown != null && togo != null ? Math.round(100 * flown / Math.max(1, flown + togo)) : null;
   const head = r.from && r.to ? `<div class="rt-head" style="grid-column:1/-1"><div class="go" data-go="${esc(codeOf(r.from))}" title="Show ${esc(codeOf(r.from))} on the map"><b>${esc(codeOf(r.from))}</b><small>${esc(cityOf(r.from))}</small></div>
@@ -4267,8 +4310,8 @@ async function poll() {
     // public data must credit its source (adsb.fi terms)
     const src = DEMO ? 'Demo data' : `Live via <a href="${attribution?.link || 'https://adsb.fi'}" target="_blank" rel="noopener">${attribution?.name || 'adsb.fi'}</a>`;
     $('liveTxt').innerHTML = rxCount && !DEMO
-      ? `<span title="${rxCount} plane${rxCount === 1 ? ' on the map has its position' : 's on the map have their positions'} from your own receiver (updated every second). ${esc(attribution?.name || 'adsb.fi')} adds the planes your antenna can't hear, and tail numbers and types.">Live via your receiver (${rxCount} plane${rxCount === 1 ? '' : 's'}) + <a href="${attribution?.link || 'https://adsb.fi'}" target="_blank" rel="noopener">${attribution?.name || 'adsb.fi'}</a></span> · ${new Date().toLocaleTimeString()}`
-      : `${src} · ${new Date().toLocaleTimeString()}`;
+      ? `<span title="${rxCount} plane${rxCount === 1 ? ' on the map has its position' : 's on the map have their positions'} from your own receiver (updated every second). ${esc(attribution?.name || 'adsb.fi')} adds the planes your antenna can't hear, and tail numbers and types.">Live via your receiver (${rxCount} plane${rxCount === 1 ? '' : 's'}) + <a href="${attribution?.link || 'https://adsb.fi'}" target="_blank" rel="noopener">${attribution?.name || 'adsb.fi'}</a></span> · ${hms(Date.now())}`
+      : `${src} · ${hms(Date.now())}`;
     $('banner').className = 'banner';
   } catch (e) {
     $('live').className = 'live off';
@@ -4371,7 +4414,7 @@ let logData = null, logTab = load('skyLogTab', 'closest');
 $('today').open = load('skyTodayOpen', false);
 $('today').addEventListener('toggle', () => save('skyTodayOpen', $('today').open));
 const hourName = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
-const timeOf = t => t ? new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+const timeOf = t => t ? hm(t) : '';
 
 async function pollLog() {
   if (DEMO) return;
@@ -4417,7 +4460,7 @@ function renderLog() {
   switch (logTab) {
     case 'closest': html = L.closest.map((p, i) => row(i, p, distTxt(p.value, 2), `${fmtAlt(p.alt)} · ${timeOf(p.at)}`)).join(''); break;
     case 'lowest': html = L.lowest.map((p, i) => row(i, p, p.value.toLocaleString() + ' ft', `within 2 mi · ${timeOf(p.at)}`)).join(''); break;
-    case 'fastest': html = L.fastest.map((p, i) => row(i, p, speedTxt(p.value), nautical ? Math.round(p.value * 1.15078) + ' mph' : p.value + ' kt')).join(''); break;
+    case 'fastest': html = L.fastest.map((p, i) => row(i, p, speedTxt(p.value), speedOther(p.value))).join(''); break;
     case 'highest': html = L.highest.map((p, i) => row(i, p, p.value.toLocaleString() + ' ft')).join(''); break;
     case 'airlines': html = L.airlines.map((a, i) => countRow(i, `<b>${AIRLINES[a.key] || a.key}</b> <small>${a.key}</small>`, a.count, L.airlines[0].count)).join(''); break;
     case 'types': html = L.types.map((t, i) => countRow(i, nice(t.key), t.count, L.types[0].count)).join(''); break;
@@ -4560,6 +4603,9 @@ const placeLabel = { home: '', office: '' };
 function showTab(name) {
   document.querySelectorAll('.set-tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('.set-body [data-pane]').forEach(s => s.hidden = s.dataset.pane !== name);
+  const tab = document.querySelector(`.set-tabs [data-tab="${name}"]`);
+  $('paneTitle').textContent = tab ? tab.textContent.replace(tab.querySelector('i')?.textContent || '', '').trim() : '';
+  document.querySelector('.set-body').scrollTop = 0;
 }
 document.querySelectorAll('.set-tabs [data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
@@ -4719,7 +4765,7 @@ async function fbReport() {
     `Porch Radar build ${v.build ?? '?'}${v.commit ? ' (' + v.commit + ')' : ''}${v.date ? ' · ' + v.date : ''}${v.exe === false ? ' · from source' : ''}`,
     `Browser: ${navigator.userAgent}`,
     `Window: ${innerWidth}×${innerHeight} · page size ${Math.round(uiScale * 100)}%`,
-    `Map: ${$('mapStyleSel').value}${$('chartSel').value ? ' + ' + $('chartSel').value + ' chart' : ''} · ${nautical ? 'pilot units' : 'miles and mph'}`,
+    `Map: ${$('mapStyleSel').value}${$('chartSel').value ? ' + ' + $('chartSel').value + ' chart' : ''} · ${units} units`,
     `Options on: ${on.join(', ') || 'none'}`,
   ];
   return { text, v, body: `${text.slice(0, 2500)}\n\n---\n<sub>Sent from the app's feedback form.</sub>\n\n${facts.map(f => '- ' + f).join('\n')}\n` };
@@ -4960,7 +5006,7 @@ const SHIP_KIND = [ // [from, to, label, colour] by AIS ship type code
 ];
 const shipKind = s => isCruise(s) ? ['Cruise ship', '#ffffff'] : (SHIP_KIND.find(([a, b]) => s.type >= a && s.type <= b) || [0, 0, 'Ship', '#7d879f']).slice(2);
 const NAV = { 0: 'Under way', 1: 'At anchor', 2: 'Not under command', 3: 'Restricted manoeuvrability', 5: 'Docked', 6: 'Aground', 7: 'Fishing', 8: 'Sailing' };
-const kn = v => nautical ? `${v.toFixed(v < 10 ? 1 : 0)} kt` : `${v.toFixed(v < 10 ? 1 : 0)} kn (${Math.round(v * 1.15078)} mph)`;
+const kn = v => nautical ? `${v.toFixed(v < 10 ? 1 : 0)} kt` : `${v.toFixed(v < 10 ? 1 : 0)} kn (${units === 'metric' ? Math.round(v * KMH) + ' km/h' : Math.round(v * 1.15078) + ' mph'})`;
 function shipStatus(s) {
   if (s.nav === 5) return 'Docked';
   if (s.nav === 1) return 'At anchor';
@@ -5413,13 +5459,17 @@ function planeWhere(p) {
   if (p.live) return `<span class="live">● Flying now</span>${typeof p.alt === 'number' ? ' · ' + p.alt.toLocaleString() + ' ft' : p.alt === 'ground' ? ' · on the ground' : ''}${p.gs != null ? ' · ' + speedTxt(p.gs) : ''}${p.place ? ' · near ' + esc(p.place) : ''}`;
   return `Last seen ${esc(p.ago)}${p.place ? ' near ' + esc(p.place) : ''}`;
 }
-// Settings > Display > Units: redraw everything that shows a speed or distance
-$('nauticalIn').checked = nautical;
-$('nauticalIn').addEventListener('change', e => {
-  nautical = e.target.checked; save('skyNautical', nautical);
+// Settings > Planes: units and the other plane switches redraw everything that shows them
+function redrawAll() {
   $('radiusVal').textContent = distTxt(radius, 0); $('alertMiVal').textContent = miText(ALERT_MI); showEmerg();
   drawHome(); update(current.length ? rawCache() : []); renderLog(); renderAtcPicker(); renderFavs(); pollShips();
-});
+}
+$('unitsSel').value = units;
+$('unitsSel').addEventListener('change', e => { units = e.target.value; nautical = units === 'pilot'; save('skyUnits', units); redrawAll(); });
+for (const [id, key, set] of [['utcIn', 'skyUtc', v => utcTimes = v], ['colorIn', 'skyColorPlanes', v => colorPlanes = v], ['groundIn', 'skyGround', v => showGround = v], ['autoSelIn', 'skyAutoSel', v => autoSel = v]]) {
+  $(id).checked = load(key, id === 'colorIn' || id === 'groundIn');
+  $(id).addEventListener('change', e => { set(e.target.checked); save(key, e.target.checked); redrawAll(); });
+}
 function renderFavs() {
   const live = favs.filter(f => f.plane?.live).length;
   $('favSum').textContent = favs.length ? `· ${favs.length}${live ? `, ${live} flying` : ''}` : '';
@@ -5642,7 +5692,7 @@ function drawWall() {
   if (!list.length) {
     wallSig = '';
     const t = new Date();
-    body.innerHTML = `<div class="w-idle"><b>${t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</b><small>No planes within ${WALL_NM} nm of home in the last 5 minutes</small></div>`;
+    body.innerHTML = `<div class="w-idle"><b>${hm(t)}</b><small>No planes within ${WALL_NM} nm of home in the last 5 minutes</small></div>`;
     $('wallCount').textContent = '';
     return;
   }
@@ -6120,17 +6170,15 @@ const TIPS = {
   '#setX': 'Close Settings without saving your changes.',
   '.set-tabs [data-tab="loc"]': 'Where home is, and an optional second place such as work.',
   '.set-tabs [data-tab="alerts"]': 'The overhead alert distance, watch list, emergency bar and the announcement voice and words.',
-  '.set-tabs [data-tab="map"]': 'How the radar sweep, the flight history lines and the plane tails look.',
-  '.set-tabs [data-tab="display"]': 'The size of everything, the color theme and the units.',
+  '.set-tabs [data-tab="map"]': 'How the radar sweep, the flight history lines and the plane tails look, and your openAIP key.',
+  '.set-tabs [data-tab="display"]': 'The size of everything, the color theme, the start zoom and how planes move.',
+  '.set-tabs [data-tab="planes"]': 'Units, UTC times, plane colours, ground vehicles and auto-select.',
   '.set-tabs [data-tab="ships"]': 'Live ships and cruise ships: your free AISStream key and which cruise lines to show.',
   '.set-tabs [data-tab="flights"]': 'Optional FlightAware key, for the real route and times of each flight.',
-  '.set-tabs [data-tab="faa"]': 'Download or update the FAA aircraft registry, for owner and registration records on US planes.',
-  '.set-tabs [data-tab="feeder"]': 'Your FlightAware feeder stats, and an optional contact for the data sites.',
+  '.set-tabs [data-tab="feeder"]': 'Your own receiver, your FlightAware feeder stats, and an optional contact for the data sites.',
   '.set-tabs [data-tab="network"]': 'Let phones, tablets and TVs on your Wi-Fi open the dashboard.',
-  '.set-tabs [data-tab="updates"]': 'Check for and install new versions of the app.',
-  '.set-tabs [data-tab="news"]': "What's new in the latest versions.",
-  '.set-tabs [data-tab="help"]': 'Send feedback, or send or save a debug log if something is wrong.',
-  '.set-tabs [data-tab="credits"]': 'The free data and tools this app is built on.',
+  '.set-tabs [data-tab="updates"]': "Check for and install new versions of the app, and see what's new.",
+  '.set-tabs [data-tab="help"]': 'Send feedback, send or save a debug log, and the free data and tools this app is built on.',
   '.set-tabs [data-tab="reset"]': 'Put every setting back to how a fresh install starts.',
   '#homeAddr': 'Type an address, ZIP code or place name, then press Search. A full address is more accurate than a ZIP code.',
   '[data-find="home"]': 'Look up the address or ZIP code and set it as your home.',
@@ -6162,7 +6210,13 @@ const TIPS = {
   '#sweepStrIn': 'How strong the turning radar beam looks when Radar sweep is on in Map Options. Lower is fainter.',
   '#trailStrIn': 'How strong the Flight history lines and the Plane tails look. Lower is fainter.',
   '#trailMinsIn': 'How far back the Flight history lines go. The app remembers up to 3 hours, and starts counting again when it restarts.',
-  '#nauticalIn': 'Speeds in knots and distances in nautical miles, as pilots use, instead of mph and miles. Altitudes are always in feet.',
+  '#unitsSel': 'Speeds and distances in knots and nautical miles (as pilots use), mph and miles, or km/h and km. Altitudes are always in feet.',
+  '#quietOn': 'Between these times the chime and the voice stay silent. The full-screen close-up and the pop-ups still show.',
+  '#bigStats': 'Show the stats under the top bar as big cards with the detail line. Off: one slim strip of pills.',
+  '#utcIn':'Show clock times in UTC (Zulu time), as pilots and flight plans use, instead of this device\'s own time.',
+  '#colorIn': 'Colour each plane by its altitude (low is warm, high is cool). Off: every plane is the same blue.',
+  '#groundIn': 'Show airport ground vehicles (fire trucks, tugs and the like) that send ADS-B.',
+  '#autoSelIn': 'When no plane is open, open the closest plane in your circle by itself.',
   '#aishubIn': 'Your AISHub username, if you share your own AIS receiver with AISHub. Leave empty if you are not a member.',
   '#aisIn': 'Your free AISStream.io key for live ship positions. It is stored only on this PC and never sent to the page.',
   '#linesAll': 'Show every cruise line.',
