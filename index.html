@@ -944,6 +944,12 @@
   .rg-head .t { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .rg-head .age { font: 600 13px Inter, sans-serif; color: var(--warn); background: rgba(255,181,71,.12); border: 1px solid rgba(255,181,71,.35); border-radius: 999px; padding: 2px 10px; letter-spacing: 0; }
   .rg-sec { padding: 10px 20px; }
+  .rg-acars { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
+  .ac-msg { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .ac-meta { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+  .ac-meta b { color: var(--text); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .ac-msg pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.45 var(--mono); color: var(--text); }
+  .ac-none { font-size: 12.5px; color: var(--muted); }
   .rg-sec h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
   .credit-grp { margin: 0 0 6px; } .credit-grp summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
   .credit-row { display: flex; gap: 10px; justify-content: space-between; font-size: 12.5px; padding: 3px 0 3px 14px; border-bottom: 1px solid var(--line); }
@@ -1475,6 +1481,11 @@
         <p class="hint" id="rxMsg" style="margin-top:6px"></p>
         <div class="row"><button type="button" id="rxTest" title="Read your receiver once now and show what it hears and what the app is taking from it">🧪 Test receiver</button></div>
         <div class="hint" id="rxTestOut" style="margin-top:6px;line-height:1.6"></div>
+        <h4 style="margin-top:16px">💬 ACARS Hub <small>optional</small></h4>
+        <p class="hint">Run <a href="https://github.com/sdr-enthusiasts/docker-acarshub" target="_blank" rel="noopener">ACARS Hub</a> at home? The app listens to it and shows the text messages each plane sends (ACARS, VDL2, HFDL) on its card. Leave the address empty to look on your receiver's machine at port 8090.</p>
+        <input id="acarsIn" placeholder="Leave empty to find it automatically, or e.g. http://192.168.1.50:8090">
+        <label class="chk" title="With no address above, look for ACARS Hub on your receiver's machine at port 8090"><input type="checkbox" id="acarsAuto"> Find ACARS Hub automatically</label>
+        <p class="hint" id="acarsMsg" style="margin-top:6px"></p>
         <details class="more">
           <summary>Advanced: photo lookup contact</summary>
           <p class="hint">Planespotters.net asks each app for a contact email or web page. Leave the default unless you have a reason to change it.</p>
@@ -3998,6 +4009,7 @@ async function openReg(hex, reg) {
     <div class="rg-sec"><h4>Route</h4><div class="rg-grid rows" id="rgRoute"></div></div>
     <div class="rg-sec"><h4>Right now</h4><div class="rg-grid rows" id="rgLive"></div></div>
     <div class="rg-sec"><h4>More data</h4><div class="rg-grid rows" id="rgTech"></div></div>
+    <div class="rg-sec" id="rgAcarsSec" hidden><h4>ACARS messages <small>from your ACARS Hub</small></h4><div id="rgAcars" class="rg-acars"></div></div>
     <div class="rg-sec"><h4>Registered owner${F?.fractional ? ' · fractional ownership' : ''}</h4>
       <div class="rg-owner">${owner || 'Not listed'}</div>
       ${isUS && !r.faaLoaded && !F ? `<div class="rg-faa">Co-owners, city and state, and registration dates come from the FAA. <button type="button" id="faaGetPanel" title="Download the FAA aircraft registry (about 75 MB, once) into the app's folder and use it for owner records">Get the full FAA record</button> <span id="faaMsgPanel"></span></div>` : ''}
@@ -4061,9 +4073,22 @@ function startRegMap(hex) {
 }
 $('regDlg').addEventListener('close', () => { clearInterval(rgTimer); clearInterval(rgPhotoTimer); clearInterval(rgLiveTimer); if (rgMap) { rgMap.remove(); rgMap = null; } });
 
+// 💬 the plane's recent ACARS messages, from the user's ACARS Hub (via /api/acars), at most every 10 seconds
+const acarsAt = {};
+async function loadAcars(hex) {
+  if (Date.now() - (acarsAt[hex] || 0) < 10000) return;
+  acarsAt[hex] = Date.now();
+  const a = tracks.get(hex)?.aircraft || {}, q = new URLSearchParams({ hex, tail: a.reg || '', flight: (a.flight || '').trim() });
+  let r = null; try { r = await fetch('/api/acars?' + q).then(x => x.json()); } catch (e) { return; }
+  const box = $('rgAcars'); if (!box || !r.ok && !r.messages?.length) return; // no ACARS Hub: the section stays hidden
+  $('rgAcarsSec').hidden = false;
+  box.innerHTML = r.messages?.length ? r.messages.map(m => `<div class="ac-msg"><div class="ac-meta"><b>${esc(hm(m.t))}</b> ${esc([m.type, m.label && 'label ' + m.label, m.flight, m.from && m.to ? m.from + ' → ' + m.to : '', m.freq && m.freq + ' MHz'].filter(Boolean).join(' · '))}</div><pre>${esc(m.text)}</pre></div>`).join('')
+    : '<div class="ac-none">No text messages from this plane in the last 6 hours.</div>';
+}
 function renderRegLive(hex) {
   const el = $('rgLive'), a = tracks.get(hex)?.aircraft;
   if (!el) return;
+  loadAcars(hex);
   if (!a) { el.innerHTML = '<div><div class="k">Status</div><div class="v">No longer in range</div></div>'; return; }
   const cell = (k, v, style = '') => `<div><div class="k">${k}${infoBtn(k)}</div><div class="v" style="${style}">${v ?? '—'}</div>${infoText(k)}</div>`;
   el.innerHTML = cell('Altitude (pressure)', fmtAlt(a.alt) + (a.vr > 300 ? ' ↑' : a.vr < -300 ? ' ↓' : ''), 'color:' + altColor(a.alt))
@@ -4652,6 +4677,10 @@ async function openHome(focusHome, firstRun) {
   $('homeResults').innerHTML = $('officeResults').innerHTML = '';
   showWhere('home'); showWhere('office');
   $('faIn').value = cfg.faUser || '';
+  $('acarsIn').value = cfg.acarsHub || ''; $('acarsAuto').checked = cfg.acarsAuto !== false;
+  $('acarsMsg').textContent = cfg.acars?.ok ? `✅ Connected to ${cfg.acars.url}${cfg.acars.count ? ' · ' + cfg.acars.count.toLocaleString() + ' text messages so far' : ''}`
+    : cfg.acars?.url ? '⚠ ' + (cfg.acars.error || 'Connecting to ' + cfg.acars.url + '…')
+    : cfg.acarsHub || cfg.acarsAuto !== false ? 'Waiting for your receiver to be found first.' : '';
   $('rxIn').value = cfg.localRx || ''; $('rxAuto').checked = cfg.localRxAuto !== false; showRx();
   $('aishubIn').value = cfg.aishubUser || '';
   $('aishubMsg').textContent = !cfg.aishubUser ? '' : shipData.aishub?.ok ? `✅ Connected: ${shipData.aishub.ships} ship${shipData.aishub.ships === 1 ? '' : 's'} near home.` : shipData.aishub?.error ? '⚠ ' + shipData.aishub.error : 'Saved. Ships arrive within a minute.';
@@ -4935,6 +4964,7 @@ $('saveHome').onclick = async () => {
     ...($('osId').value.trim() && $('osSecret').value.trim() ? { openskyId: $('osId').value.trim(), openskySecret: $('osSecret').value.trim() } : osClear ? { openskyId: '', openskySecret: '' } : {}),
     ...($('aisIn').value.trim() ? { aisKey: $('aisIn').value.trim() } : aisClear ? { aisKey: '' } : {}),
     aishubUser: $('aishubIn').value.trim(),
+    acarsHub: $('acarsIn').value.trim(), acarsAuto: $('acarsAuto').checked,
   };
   await saveCfg(patch);
   if (homeChanged) setHome(lat, lon); else drawHome(); // redraw so a new pin name shows
@@ -6247,6 +6277,8 @@ const TIPS = {
   '#osSecret': 'The client secret that goes with the client ID. It is stored only on this PC.',
   '#rxIn': 'The address of your own ADS-B receiver (PiAware, dump1090, readsb or tar1090) on your home network. Leave empty to use the internet only.',
   '#aeroCapIn': 'The most FlightAware AeroAPI requests the app makes in a month. 1,000 fits the free personal allowance.',
+  '#acarsIn': "The address of your ACARS Hub, such as http://192.168.1.50:8090. Leave empty to look on your receiver's machine at port 8090.",
+  '#acarsAuto': "With no address, look for ACARS Hub on your receiver's machine at port 8090.",
   '#cartoIn': 'Your free CARTO basemaps API key, for the CARTO map styles. It is stored only on this PC.',
   '#aipIn': 'Your free openAIP API key, for ✈ openAIP airspace in Map Options. It is stored only on this PC.',
   '#aeroIn': 'Your FlightAware AeroAPI key (not a FlightAware website login). It fills in the real route and times on the plane card. It is stored only on this PC.',

@@ -618,6 +618,72 @@ async function findReceiver() {
   if (hit && !settings.localRx && !rxFound) { rxFound = hit.base; rxUrl = hit.u; rxMisses = 0; console.log('Found a receiver at ' + hit.u); }
 }
 setTimeout(findReceiver, 3000); setInterval(findReceiver, 10 * 60000);
+
+// ---------- ACARS Hub: the text messages planes send (ACARS, VDL2, HFDL), from the user's own ACARS Hub at home ----------
+// ACARS Hub has no web API for messages: it pushes them over Socket.IO (namespace /main), and sends its last 250 on
+// connect. Node's WebSocket speaks the few Engine.IO frames needed: 0 open, 2 ping / 3 pong, 40/main, join,
+// 42/main,[event, data]. Only listens; never sends anything that changes the hub. With no address in Settings it tries
+// the receiver's own machine on port 8090 (ACARS Hub's usual port).
+const acarsBy = new Map(); // 'H:hex' / 'T:tail' / 'F:flight' -> messages, oldest first
+let acarsWs = null, acarsTimer = null, acarsFails = 0, acarsStatus = { ok: false, url: '' };
+const ACARS_KEEP_MS = 6 * 3600e3;
+async function acarsBase() {
+  if (settings.acarsHub) return localRxBase(settings.acarsHub);
+  const rx = settings.localRx || rxFound;
+  if (!rx || settings.acarsAuto === false) return '';
+  try { return localRxBase(new URL(rx).hostname + ':8090'); } catch (e) { return ''; }
+}
+function acarsAdd(m) {
+  const text = String(m?.text || '').trim();
+  if (!m || !text) return; // most messages are data-only with no readable text
+  const msg = { t: Math.round((+m.timestamp || Date.now() / 1000) * 1000), type: m.message_type || '', label: m.label || '', text: text.slice(0, 2000),
+    freq: m.freq || '', flight: String(m.flight || '').trim(), tail: String(m.tail || '').replace(/^\./, '').trim(), from: m.depa || '', to: m.dsta || '' };
+  if (Date.now() - msg.t > ACARS_KEEP_MS) return;
+  acarsStatus.count = (acarsStatus.count || 0) + 1; acarsStatus.last = Date.now();
+  const keys = [m.icao_hex && 'H:' + String(m.icao_hex).toLowerCase(), msg.tail && 'T:' + msg.tail.toUpperCase(), msg.flight && 'F:' + msg.flight.toUpperCase()].filter(Boolean);
+  for (const k of keys) {
+    const list = acarsBy.get(k) || [];
+    if (list.some(x => x.t === msg.t && x.text === msg.text)) continue; // the connect batch repeats what we already have
+    list.push(msg); if (list.length > 30) list.shift();
+    acarsBy.set(k, list);
+  }
+  if (acarsBy.size > 5000) for (const [k, list] of acarsBy) if (Date.now() - list[list.length - 1].t > ACARS_KEEP_MS) acarsBy.delete(k);
+}
+function acarsFor(hex, tail, flight) {
+  const all = [hex && 'H:' + hex.toLowerCase(), tail && 'T:' + tail.toUpperCase(), flight && 'F:' + flight.toUpperCase()].filter(Boolean).flatMap(k => acarsBy.get(k) || []);
+  const seen = new Set();
+  return all.filter(m => Date.now() - m.t < ACARS_KEEP_MS && !seen.has(m.t + m.text) && seen.add(m.t + m.text)).sort((a, b) => b.t - a.t).slice(0, 20);
+}
+async function acarsConnect() {
+  clearTimeout(acarsTimer);
+  if (acarsWs) { const old = acarsWs; acarsWs = null; try { old.close(); } catch (e) {} }
+  const base = typeof WebSocket === 'function' ? await acarsBase() : '';
+  if (!base) { acarsStatus = { ok: false, url: '' }; acarsTimer = setTimeout(acarsConnect, 60000); return; }
+  const ws = new WebSocket(base.replace(/^http/, 'ws') + '/socket.io/?EIO=4&transport=websocket');
+  acarsWs = ws; acarsStatus = { ...acarsStatus, ok: false, url: base };
+  ws.onmessage = e => {
+    const d = String(e.data);
+    if (d[0] === '0') ws.send('40/main,');
+    else if (d === '2') ws.send('3');
+    else if (d.startsWith('40/main')) { acarsFails = 0; acarsStatus = { ...acarsStatus, ok: true, error: '' }; console.log('Connected to ACARS Hub at ' + base); }
+    else if (d.startsWith('44/main')) acarsStatus = { ...acarsStatus, ok: false, error: 'ACARS Hub refused the connection' };
+    else if (d.startsWith('42/main,')) {
+      try {
+        const [ev, data] = JSON.parse(d.slice(d.indexOf('['))); // an ack id may sit between the comma and the [
+        if (ev === 'acars_msg') acarsAdd(data?.msghtml);
+        else if (ev === 'acars_msg_batch') (data?.messages || []).forEach(acarsAdd);
+      } catch (err) {}
+    }
+  };
+  ws.onerror = () => {};
+  ws.onclose = () => {
+    if (acarsWs !== ws) return; // replaced by a newer connection
+    acarsWs = null;
+    acarsStatus = { ...acarsStatus, ok: false, error: acarsStatus.error || 'No ACARS Hub answering at ' + base };
+    acarsTimer = setTimeout(acarsConnect, Math.min(300000, 30000 * 2 ** acarsFails++)); // 30 s, then slower up to 5 minutes
+  };
+}
+acarsTimer = setTimeout(acarsConnect, 8000); // after the receiver search has had a go (a Settings save cancels this)
 async function localAircraft() {
   const base = settings.localRx || (settings.localRxAuto === false ? '' : rxFound);
   if (!base) { rxStatus = { ok: false, searching: settings.localRxAuto !== false }; return null; }
@@ -1479,7 +1545,7 @@ const server = http.createServer(async (req, res) => {
       // Settings > More > Reset settings to default: every option back to how a fresh install starts. Home, office,
       // accounts, the ship key, cruise lines and favorites are kept unless "everything" is asked for.
       const b = JSON.parse(await readBody(req) || '{}');
-      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'localRx', 'localRxAuto', 'startZoom', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openaipKey', 'cartoKey', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
+      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'localRx', 'localRxAuto', 'startZoom', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openaipKey', 'cartoKey', 'acarsHub', 'acarsAuto', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
       const wasLan = !!settings.lanAccess;
       settings = Object.fromEntries(Object.entries(settings).filter(([k]) => keep.includes(k)));
       fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
@@ -1577,6 +1643,8 @@ const server = http.createServer(async (req, res) => {
         if ('aisKey' in b) { settings.aisKey = String(b.aisKey || '').trim().slice(0, 100); setTimeout(watchConnect, 2000); }
         if ('aishubUser' in b && /^[A-Za-z0-9_.@-]{0,60}$/.test(b.aishubUser || '')) { const changed = (b.aishubUser || '') !== aishubUser(); settings.aishubUser = b.aishubUser || ''; if (changed) setTimeout(aishubPoll, 1000); }
         if ('aeroKey' in b) { settings.aeroKey = String(b.aeroKey || '').trim().slice(0, 100); aeroCache.clear(); }
+        if ('acarsHub' in b) { const v = await localRxBase(b.acarsHub); if (v !== null) { settings.acarsHub = v; acarsFails = 0; clearTimeout(acarsTimer); acarsTimer = setTimeout(acarsConnect, 500); } }
+        if ('acarsAuto' in b) { settings.acarsAuto = !!b.acarsAuto; acarsFails = 0; clearTimeout(acarsTimer); acarsTimer = setTimeout(acarsConnect, 500); }
         if ('cartoKey' in b) settings.cartoKey = String(b.cartoKey || '').trim().slice(0, 100);
         if ('openaipKey' in b) settings.openaipKey = String(b.openaipKey || '').trim().slice(0, 100);
         if ('aeroCap' in b) { const n = Math.round(Number(b.aeroCap)); if (Number.isFinite(n) && n >= 0) settings.aeroCap = Math.min(n, 1000000); }
@@ -1596,6 +1664,7 @@ const server = http.createServer(async (req, res) => {
         cruiseLines: Array.isArray(settings.cruiseLines) ? settings.cruiseLines : null,
         cruiseLineOptions: CRUISE_BRANDS.filter(x => x[3]).map(x => x[1]), // lines with a fleet list to watch
         aeroUsed: aeroUsage().n, aeroCap: aeroCap(),
+        acarsHub: settings.acarsHub || '', acarsAuto: settings.acarsAuto !== false, acars: acarsStatus,
         cartoSet: !!settings.cartoKey, cartoHint: settings.cartoKey && isLocalReq(req) ? '••••' + settings.cartoKey.slice(-4) : '',
         openaipSet: !!settings.openaipKey, openaipHint: settings.openaipKey && isLocalReq(req) ? '••••' + settings.openaipKey.slice(-4) : '',
         aeroKeySet: !!settings.aeroKey, aeroKeyHint: settings.aeroKey && isLocalReq(req) ? '••••' + settings.aeroKey.slice(-4) : '',
@@ -1711,6 +1780,10 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/faa/download' && req.method === 'POST') { downloadFaa(); return send(res, 200, JSON.stringify(faaDl)); }
     if (url.pathname === '/api/faa/status') { const f = loadFaa(); return send(res, 200, JSON.stringify({ ...faaDl, loaded: !!f, built: f ? f.built : null, dataDate: f ? f.fileDate : null })); }
     if (url.pathname === '/api/airspace') return send(res, 200, JSON.stringify(airspace()));
+    if (url.pathname === '/api/acars') { // a plane's recent ACARS messages from the user's ACARS Hub, newest first
+      const q = k => String(url.searchParams.get(k) || '').trim().slice(0, 12);
+      return send(res, 200, JSON.stringify({ ok: acarsStatus.ok, messages: acarsFor(q('hex'), q('tail'), q('flight')) }));
+    }
     const carto = url.pathname.match(/^\/api\/carto\/(voyager|positron|darkmatter)\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})@2x\.png$/);
     if (carto) { // CARTO basemaps, passed through so the key stays in settings.json (without one CARTO marks its tiles "API key required")
       const path = { voyager: "rastertiles/voyager", positron: "light_all", darkmatter: "dark_all" }[carto[1]];
