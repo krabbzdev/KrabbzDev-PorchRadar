@@ -201,6 +201,17 @@ async function stockPhoto(model, mfr = '', type = '') {
 // Military serials like "6064" have no letters and are reused by other countries, so a photo search by that number can
 // return another air force's plane. For those, search by the plane's own transponder code (hex) instead.
 const photoReg = reg => /[A-Za-z]/.test(reg || '') ? reg : '';
+// Who flies each 3-letter callsign code (SFY -> Skyborne Airline Academy): tar1090's operator list, the one ADS-B Exchange
+// shows as "Airline". Fresher than adsbdb for flight schools and charter firms. Loaded once, refreshed daily.
+let opsDb = {}, opsAt = 0;
+function loadOps() {
+  if (Date.now() - opsAt < 864e5) return; opsAt = Date.now();
+  get('https://raw.githubusercontent.com/wiedehopf/tar1090-db/master/db/operators.js', 30000).then(r => {
+    if (r.status === 200) opsDb = JSON.parse(require('zlib').gunzipSync(r.body));
+  }).catch(() => { opsAt = 0; });
+}
+setTimeout(loadOps, 2000); setInterval(loadOps, 3600e3).unref(); // after startup: get() reads settings that aren't loaded yet
+const operatorOf = cs => /^[A-Z]{3}\d/.test(cs || '') ? opsDb[cs.slice(0, 3)]?.n || null : null;
 async function lookup(hex, cs, reg, mfr = '', model = '', type = '') {
   reg = photoReg(reg) || ''; // used only to find photos; the reg shown on the card comes from the feed
   const key = [hex, cs, reg, mfr, model, type].join('|');
@@ -220,10 +231,11 @@ async function lookup(hex, cs, reg, mfr = '', model = '', type = '') {
   try {
     const f = JSON.parse(route.value.body).response?.flightroute;
     if (f) out.flight = {
-      airline: f.airline?.name || null,
+      airline: operatorOf(cs) || f.airline?.name || null,
       airports: [f.origin, f.destination].filter(Boolean).map(p => port(p.municipality, p.iata_code || p.icao_code, p.latitude, p.longitude, p.icao_code)),
     };
   } catch (e) {}
+  if (!out.flight?.airline && operatorOf(cs)) out.flight = { ...out.flight, airline: operatorOf(cs) };
   try {
     const v = JSON.parse(vrs.value.body);
     if (v._airports?.length >= 2) {

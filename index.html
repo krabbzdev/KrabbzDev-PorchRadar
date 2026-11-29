@@ -904,6 +904,8 @@
   .ship-pop .pt-f .fav-star, .jump-results .fav-star { margin-right: 6px; }
   .ship-about a { color: var(--accent); }
   /* Share to Facebook */
+  .watch-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent, #5aa9ff); background: transparent; color: var(--accent, #5aa9ff); font: 600 12px Inter, sans-serif; cursor: pointer; }
+  .watch-btn:hover { background: color-mix(in srgb, var(--accent, #5aa9ff) 18%, transparent); }
   .fb-share { display: inline-flex; align-items: center; gap: 6px; font: 600 12px Inter, sans-serif; color: #fff; background: #1877f2; border: 1px solid #1877f2; border-radius: 999px; padding: 2px 10px 2px 8px; cursor: pointer; line-height: 1.4; }
   .fb-share b { font: 800 13px Arial, sans-serif; }
   .fb-share:hover { background: #166fe5; border-color: #fff3; }
@@ -3653,6 +3655,7 @@ function drawTakeover(a) {
       ${sp ? `<div style="margin-top:8px"><span class="badge sp" style="--bc:${SPECIAL[sp].color};margin:0">${sp === 'emergency' ? emergencyOf(a) : SPECIAL[sp].label}</span></div>` : ''}
       <div class="to-kv">
         ${ownerOf(a) ? `<span>Owner</span><span>${esc(ownerOf(a))}</span>` : ''}
+        ${airlineOf(a) && airlineOf(a) !== ownerOf(a) ? `<span>Flying for</span><span>${esc(airlineOf(a))}</span>` : ''}
         ${rp.from ? `<span>${rp.guessed ? 'Departed' : 'From'}</span><span>${rp.from}</span>` : ''}
       </div>
       <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">${adsbxBtn(a.hex, a.flight || reg, '🌐 View on ADS-B Exchange', 'big')}${shareBtn(a.hex, 'big')}</div>
@@ -3724,11 +3727,11 @@ function toExtras(a) {
 }
 
 // Where to look from the porch: compass direction and how high up, with a dot on a little sky dome (centre = straight up).
-// The tag beside the plane on the close-up: airline logo, the airline (or the maker for private planes), call sign and speed
+// The tag beside the plane on the close-up: airline logo, the airline (or the maker for private planes), call sign, speed and altitude
 function toPlaneTag(a) {
   const logo = logoUrl(a), brand = airlineOf(a) || brandOf(a);
   return `<div class="to-ptag">${logo ? `<img src="${esc(logo)}" alt="" onerror="this.remove()">` : ''}<div><b>${esc(a.flight || a.reg || a.hex.toUpperCase())}</b>`
-    + `<span>${[brand ? esc(brand) : '', a.gs != null ? esc(speedTxt(a.gs)) : ''].filter(Boolean).join(' · ')}</span></div></div>`;
+    + `<span>${[brand ? esc(brand) : '', a.gs != null ? esc(speedTxt(a.gs)) : '', a.alt != null ? esc(fmtAlt(a.alt)) : ''].filter(Boolean).join(' · ')}</span></div></div>`;
 }
 // The card beside an airport on the close-up: code and name, elevation, and each runway's numbers, size and surface
 function toAptCard(ap, side = '') {
@@ -3935,6 +3938,8 @@ function ageBadge(year) {
 
 // Click an airport code or the owner's city and state in this panel: the panel closes and the map goes there (the same as typing it in Jump to)
 $('regBody').addEventListener('click', e => {
+  const w = e.target.closest('[data-watch]'), p = w && tracks.get(w.dataset.watch)?.aircraft;
+  if (p) { $('regDlg').close(); openTakeover(p, true); return; }
   const g = e.target.closest('[data-go]');
   if (!g) return;
   $('regDlg').close(); $('jumpIn').value = g.dataset.go; $('jumpIn').closest('form').requestSubmit();
@@ -3984,6 +3989,7 @@ async function openReg(hex, reg) {
     hex ? adsbxBtn(hex, reg, '🌐 ADS-B Exchange') : '',
     hex ? favBtn(hex, reg, true) : '',
     hex ? shareBtn(hex) : '',
+    hex && tracks.get(hex) ? `<button type="button" class="watch-btn" data-watch="${hex}" title="Open the full-screen close-up for this plane: map, instruments and where to look">👁 Watch</button>` : '',
     a.lat != null ? atcLinks(a) : '',
   ].filter(Boolean).join('');
   const src = F
@@ -4005,7 +4011,7 @@ async function openReg(hex, reg) {
       <div class="rg-ac"><h4>Aircraft</h4><div class="rg-grid">
       ${cell('Manufacturer', make)}${cell('Model', model)}${cell('Year built', F?.year || a.year)}
       ${cell('Serial number', F?.serial)}${cell('Seats', F?.seats)}${cell('Engines', F?.engines)}
-      ${cell('ICAO hex', hex ? hex.toUpperCase() : '')}${cell('Type code', a.type || i.icao_type)}
+      ${cell('Flying for', airlineOf(a) && airlineOf(a) !== F?.owner ? airlineOf(a) : '')}${cell('ICAO hex', hex ? hex.toUpperCase() : '')}${cell('Type code', a.type || i.icao_type)}
     </div></div></div>
     <div class="rg-sec"><h4>Route</h4><div class="rg-grid rows" id="rgRoute"></div></div>
     <div class="rg-sec"><h4>Right now</h4><div class="rg-grid rows" id="rgLive"></div></div>
