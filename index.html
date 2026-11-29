@@ -1147,7 +1147,7 @@
       <label class="chk" title="How the map looks"><span>🌍 Map</span>
         <select id="mapStyleSel" data-pref="Map style" data-pref-group="Map" class="chart-sel" aria-label="Map style">
           <option value="dark">Dark</option><option value="dark_dim">Dark, dimmer</option><option value="dark_darkest">Dark, darkest</option><option value="light">Light</option><option value="streets">Streets</option>
-          <option value="topo">Topographic</option><option value="satellite">Satellite</option><option value="osm">OpenStreetMap</option><option value="osm_de">OpenStreetMap DE</option><option value="ofm_bright">OpenFreeMap Bright</option><option value="ofm_liberty">OpenFreeMap Liberty</option><option value="ofm_positron">OpenFreeMap Positron</option>
+          <option value="topo">Topographic</option><option value="satellite">Satellite</option><option value="osm">OpenStreetMap</option><option value="osm_de">OpenStreetMap DE</option><option value="carto_voyager">CARTO Voyager</option><option value="carto_positron">CARTO Positron (light)</option><option value="carto_dark">CARTO Dark Matter</option><option value="ofm_bright">OpenFreeMap Bright</option><option value="ofm_liberty">OpenFreeMap Liberty</option><option value="ofm_positron">OpenFreeMap Positron</option>
           <option value="ofm_dark">OpenFreeMap Dark</option><option value="ofm_fiord">OpenFreeMap Fiord</option><option value="clouds">Satellite, yesterday's clouds</option>
         </select></label>
       <label class="chk" title="FAA aeronautical charts under the map (US). Not for navigation."><span>🗺 Chart</span>
@@ -1399,6 +1399,12 @@
           <select id="trailMinsIn" data-pref="Trail length" data-pref-group="Display" aria-label="Trail length">
             <option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour (default)</option><option value="180">3 hours</option>
           </select></div>
+      </div>
+      <h5 class="sgrp">CARTO maps</h5>
+      <div class="place">
+        <p class="hint">For the CARTO Voyager, Positron and Dark Matter map styles. Without a key their tiles say "API key required". Get a free key at <a href="https://carto.com/basemaps/apikey/" target="_blank" rel="noopener">carto.com/basemaps</a> and paste it here. The key stays on this PC; CARTO only sees which map tiles are asked for.</p>
+        <div class="where" id="cartoCur"></div>
+        <div class="row"><input id="cartoIn" placeholder="Paste your CARTO basemaps API key" autocomplete="off" spellcheck="false"><button id="cartoClear" title="Remove the saved key">Remove</button></div>
       </div>
       <h5 class="sgrp">openAIP airspace</h5>
       <div class="place">
@@ -1841,7 +1847,7 @@ const MAP_STYLES = { // value: [background, place names or null]
   topo: ['World_Topo_Map', null],
   satellite: ['World_Imagery', 'Reference/World_Boundaries_and_Places'],
   dark_dim: ['Canvas/World_Dark_Gray_Base', 'Canvas/World_Dark_Gray_Reference'], dark_darkest: ['Canvas/World_Dark_Gray_Base', 'Canvas/World_Dark_Gray_Reference'], // Esri Dark, dimmed: see MAP_DIM
-  osm: [null, null], osm_de: [null, null], clouds: [null, null], // not Esri: see OTHER_MAPS
+  osm: [null, null], osm_de: [null, null], carto_voyager: [null, null], carto_positron: [null, null], carto_dark: [null, null], clouds: [null, null], // not Esri: see OTHER_MAPS
   ofm_bright: [null, null], ofm_liberty: [null, null], ofm_positron: [null, null], ofm_dark: [null, null], ofm_fiord: [null, null], // OpenFreeMap: see OFM_STYLES
 };
 // Map styles from other providers: value -> [tile address, Leaflet options]
@@ -1849,6 +1855,9 @@ const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">Ope
 const OTHER_MAPS = {
   osm: () => ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 16, className: 'osm-dim', attribution: OSM_CREDIT }],
   osm_de: () => ['https://tile.openstreetmap.de/{z}/{x}/{y}.png', { maxZoom: 16, className: 'osm-dim', attribution: OSM_CREDIT + ', tiles by OpenStreetMap Germany' }],
+  // CARTO, through the app (/api/carto) so your key stays on this PC; sharp 2x tiles
+  ...Object.fromEntries([['carto_voyager', 'voyager'], ['carto_positron', 'positron'], ['carto_dark', 'darkmatter']].map(([k, v]) => [k, () => ['/api/carto/' + v + '/{z}/{x}/{y}@2x.png',
+    { maxZoom: 18, maxNativeZoom: 18, attribution: '&copy; <a href="https://carto.com/attributions">CARTO</a> ' + OSM_CREDIT }]])),
   // NASA's satellite picture of yesterday (UTC), clouds and all: today's is only part-way round the world
   clouds: () => ['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/' + new Date(Date.now() - 864e5).toISOString().slice(0, 10) + '/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg',
     { maxNativeZoom: 9, maxZoom: 16, attribution: 'Imagery: NASA GIBS, VIIRS NOAA-20' }],
@@ -4661,6 +4670,7 @@ async function openHome(focusHome, firstRun) {
   showAis();
   aeroClear = false; $('aeroIn').value = ''; showAero();
   aipClear = false; $('aipIn').value = ''; showAip2();
+  cartoClear = false; $('cartoIn').value = ''; showCarto();
   osClear = false; $('osId').value = $('osSecret').value = ''; showOs();
   // cruise lines to watch (none saved = all)
   $('cruiseLines').innerHTML = (cfg.cruiseLineOptions || []).map(n => `<label class="chk"><input type="checkbox" value="${esc(n)}"${!Array.isArray(cfg.cruiseLines) || cfg.cruiseLines.includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('');
@@ -4726,6 +4736,16 @@ function showAero() {
   if (document.activeElement !== $('aeroCapIn')) $('aeroCapIn').value = cfg.aeroCap ?? 1000;
   $('aeroUse').textContent = `Used this month: ${(cfg.aeroUsed || 0).toLocaleString()}`;
 }
+let cartoClear = false;
+function showCarto() {
+  const el = $('cartoCur'), typed = $('cartoIn').value.trim();
+  el.className = 'where' + (cartoClear || !cfg.cartoSet && !typed ? ' unset' : typed ? ' changed' : '');
+  el.innerHTML = cartoClear ? 'The saved key will be removed when you click Save.'
+    : typed ? '🔑 New key entered <b style="color:var(--accent)">· click Save to use it</b>'
+    : cfg.cartoSet ? '🔑 Key saved (' + esc(cfg.cartoHint) + ')' : 'No key yet, so CARTO maps show "API key required".';
+}
+$('cartoIn').addEventListener('input', () => { cartoClear = false; showCarto(); });
+$('cartoClear').onclick = () => { $('cartoIn').value = ''; cartoClear = !!cfg.cartoSet; showCarto(); };
 let aipClear = false;
 function showAip2() {
   const el = $('aipCur'), typed = $('aipIn').value.trim();
@@ -4910,6 +4930,7 @@ $('saveHome').onclick = async () => {
     cruiseLines: (() => { const boxes = [...$('cruiseLines').querySelectorAll('input')]; return !boxes.length || boxes.every(c => c.checked) ? null : boxes.filter(c => c.checked).map(c => c.value); })(),
     ...($('aeroIn').value.trim() ? { aeroKey: $('aeroIn').value.trim() } : aeroClear ? { aeroKey: '' } : {}),
     ...($('aeroCapIn').value !== '' ? { aeroCap: +$('aeroCapIn').value } : {}),
+    ...($('cartoIn').value.trim() ? { cartoKey: $('cartoIn').value.trim() } : cartoClear ? { cartoKey: '' } : {}),
     ...($('aipIn').value.trim() ? { openaipKey: $('aipIn').value.trim() } : aipClear ? { openaipKey: '' } : {}),
     ...($('osId').value.trim() && $('osSecret').value.trim() ? { openskyId: $('osId').value.trim(), openskySecret: $('osSecret').value.trim() } : osClear ? { openskyId: '', openskySecret: '' } : {}),
     ...($('aisIn').value.trim() ? { aisKey: $('aisIn').value.trim() } : aisClear ? { aisKey: '' } : {}),
@@ -5250,6 +5271,7 @@ const CREDITS = [ // [group, name, what we use it for, link]
   ['Weather and airspace', 'RainViewer', 'world rain radar', 'https://www.rainviewer.com'],
   ['Weather and airspace', 'openAIP', 'the openAIP airspace map (with your own key)', 'https://www.openaip.net'],
   ['Weather and airspace', 'tar1090', 'the US air-to-air refueling tracks', 'https://github.com/wiedehopf/tar1090'],
+  ['Weather and airspace', 'CARTO', 'the CARTO Voyager, Positron and Dark Matter maps (with your own key)', 'https://carto.com/basemaps'],
   ['Weather and airspace', 'OpenStreetMap Germany', 'the OpenStreetMap DE map', 'https://www.openstreetmap.de'],
   ['Weather and airspace', 'NOAA nowCOAST', 'infrared satellite', 'https://nowcoast.noaa.gov'],
   ['Weather and airspace', 'FAA', 'aeronautical charts, TFRs, Special Use Airspace and ARTCC boundaries (public domain)', 'https://www.faa.gov/air_traffic/flight_info/aeronav'],
@@ -6225,6 +6247,7 @@ const TIPS = {
   '#osSecret': 'The client secret that goes with the client ID. It is stored only on this PC.',
   '#rxIn': 'The address of your own ADS-B receiver (PiAware, dump1090, readsb or tar1090) on your home network. Leave empty to use the internet only.',
   '#aeroCapIn': 'The most FlightAware AeroAPI requests the app makes in a month. 1,000 fits the free personal allowance.',
+  '#cartoIn': 'Your free CARTO basemaps API key, for the CARTO map styles. It is stored only on this PC.',
   '#aipIn': 'Your free openAIP API key, for ✈ openAIP airspace in Map Options. It is stored only on this PC.',
   '#aeroIn': 'Your FlightAware AeroAPI key (not a FlightAware website login). It fills in the real route and times on the plane card. It is stored only on this PC.',
   '#faIn': 'Your FlightAware username, if you feed ADS-B data to FlightAware, to show your feeder stats.',
