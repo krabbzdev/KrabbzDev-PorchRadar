@@ -904,8 +904,11 @@
   .ship-pop .pt-f .fav-star, .jump-results .fav-star { margin-right: 6px; }
   .ship-about a { color: var(--accent); }
   /* Share to Facebook */
-  .watch-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent, #5aa9ff); background: transparent; color: var(--accent, #5aa9ff); font: 600 12px Inter, sans-serif; cursor: pointer; }
-  .watch-btn:hover { background: color-mix(in srgb, var(--accent, #5aa9ff) 18%, transparent); }
+  .watch-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px 5px 11px; border-radius: 999px; border: 0; background: #f5a524; color: #1a1200; font: 700 12.5px Inter, sans-serif; cursor: pointer; box-shadow: 0 0 0 0 rgba(245,165,36,.55); animation: watchPulse 2.4s ease-out 3; }
+  .watch-btn:hover { background: #ffb940; }
+  .watch-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  @keyframes watchPulse { 0% { box-shadow: 0 0 0 0 rgba(245,165,36,.55); } 70%, 100% { box-shadow: 0 0 0 9px rgba(245,165,36,0); } }
+  @media (prefers-reduced-motion: reduce) { .watch-btn { animation: none; } }
   .fb-share { display: inline-flex; align-items: center; gap: 6px; font: 600 12px Inter, sans-serif; color: #fff; background: #1877f2; border: 1px solid #1877f2; border-radius: 999px; padding: 2px 10px 2px 8px; cursor: pointer; line-height: 1.4; }
   .fb-share b { font: 800 13px Arial, sans-serif; }
   .fb-share:hover { background: #166fe5; border-color: #fff3; }
@@ -3989,7 +3992,7 @@ async function openReg(hex, reg) {
     hex ? adsbxBtn(hex, reg, '🌐 ADS-B Exchange') : '',
     hex ? favBtn(hex, reg, true) : '',
     hex ? shareBtn(hex) : '',
-    hex && tracks.get(hex) ? `<button type="button" class="watch-btn" data-watch="${hex}" title="Open the full-screen close-up for this plane: map, instruments and where to look">👁 Watch</button>` : '',
+    hex && tracks.get(hex) ? `<button type="button" class="watch-btn" data-watch="${hex}" title="Open the full-screen close-up for this plane: map, instruments and where to look"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></svg>Watch</button>` : '',
     a.lat != null ? atcLinks(a) : '',
   ].filter(Boolean).join('');
   const src = F
