@@ -2587,6 +2587,7 @@ function aptPanel(a) {
     !heli && `<a class="atc-btn" href="${atcUrl(icao || a.ident)}" target="_blank" rel="noopener">🎧 Listen to ATC</a>`,
     d?.cc === 'US' && `<a href="https://www.aopa.org/destinations/airports/${encodeURIComponent(icao || d.local || a.ident)}/details" target="_blank" rel="noopener">✈ AOPA airport details</a>`,
     d?.cc === 'US' && `<a href="https://www.airnav.com/airport/${encodeURIComponent(d.local || a.ident)}" target="_blank" rel="noopener">AirNav</a>`,
+    d?.cc === 'US' && !heli && `<a href="https://www.airnav.com/airport/${encodeURIComponent(d.local || a.ident)}#biz" target="_blank" rel="noopener" title="This airport's FBOs and their fuel prices on AirNav">⛽ Fuel prices ↗</a>`,
     `<a href="https://skyvector.com/airport/${encodeURIComponent(icao || d?.local || a.ident)}" target="_blank" rel="noopener">SkyVector chart</a>`,
     icao && !heli && `<a href="https://www.flightaware.com/live/airport/${encodeURIComponent(icao)}" target="_blank" rel="noopener">FlightAware</a>`,
     `<a href="https://www.google.com/maps/@?api=1&map_action=map&center=${a.lat},${a.lon}&zoom=18&basemap=satellite" target="_blank" rel="noopener">🛰 Satellite view</a>`,
