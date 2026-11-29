@@ -3199,7 +3199,7 @@ function openTakeover(a, manual = false) {
   }
   setTimeout(() => { toMap.invalidateSize(); drawTakeover(a); }, 50);
   requestLookup(a.hex);
-  alertSound(a.hex);
+  if (!manual) alertSound(a.hex); // no chime or "Look, a plane!" for a plane the user chose to watch
 }
 
 // ---------- audible alert: chime + spoken announcement when a plane goes overhead ----------
