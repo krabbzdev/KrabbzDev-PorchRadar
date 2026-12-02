@@ -21,8 +21,8 @@ To do its job, the app contacts these services directly from your computer. Each
 | OpenStreetMap Nominatim | An address you type into Settings | When you look up an address |
 | Planespotters.net, Airport-Data.com, adsbdb, adsb.lol, Wikipedia | Aircraft identifiers, callsigns and registrations | To look up photos, owners and routes |
 | Esri | The map area you are looking at | Always, for map tiles |
-| OpenStreetMap, OpenFreeMap, NASA GIBS | The map area you are looking at | Only if you pick one of those map styles |
-| cdnjs, jsDelivr | Nothing about you; the MapLibre GL map library is downloaded | Only the first time you pick an OpenFreeMap style |
+| OpenStreetMap, OpenFreeMap, NASA GIBS | The map area you are looking at | Only if you pick one of those map styles. OpenFreeMap also draws the ground in the close-up's 3D view |
+| cdnjs, jsDelivr | Nothing about you; the MapLibre GL map library is downloaded | Only the first time you pick an OpenFreeMap style or open the 3D view |
 | Iowa Environmental Mesonet | The map area you are looking at | Only with the US weather radar on |
 | RainViewer | The map area you are looking at | Only with the world rain radar on |
 | NOAA nowCOAST | The map area you are looking at | Only with the infrared satellite on |

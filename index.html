@@ -431,6 +431,31 @@
   .to-right .to-inst figure:first-child figcaption b { font-size: 21px; }
   .to-mapwrap { position: relative; min-height: 0; }
   #toMap { position: absolute; inset: 0; background: var(--map-bg); }
+  /* the 3D view sits over the flat map, which is hidden (not removed) so switching back is instant */
+  .to-mapwrap.is3d #toMap { visibility: hidden; }
+  #to3d { position: absolute; inset: 0; background: #070b16; overflow: hidden; touch-action: none; cursor: grab; }
+  #to3d[hidden] { display: none; }
+  #to3dMap, #to3dCv, #to3dTags { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #to3dCv, #to3dTags { pointer-events: none; }
+  .to-3dbar { position: absolute; top: 10px; right: 10px; z-index: 600; display: flex; gap: 6px; }
+  .to-3dbar span { display: flex; gap: 6px; } .to-3dbar span[hidden] { display: none; }
+  .to-3dbar button { background: #000000cc; color: #ffd27a; border: 1px solid #ffb00066; border-radius: 999px; padding: 6px 13px; font: 700 12.5px Inter, sans-serif; cursor: pointer; backdrop-filter: blur(6px); }
+  .to-3dbar button:hover, .to-3dbar button.on { background: #f5a524; color: #1a1200; border-color: #f5a524; }
+  .to-3dbar button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .t3 { position: absolute; left: 0; top: 0; will-change: transform; }
+  .t3 .ic { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; filter: drop-shadow(0 2px 3px #000); }
+  .t3.me .ic { left: -24px; top: -24px; width: 48px; height: 48px; }
+  .t3 .ic svg { width: 100%; height: 100%; display: block; }
+  .t3 .tg { position: absolute; left: 20px; top: -14px; white-space: nowrap; background: #060a14d9; border: 1px solid #ffffff22; border-left: 3px solid var(--c); border-radius: 8px; padding: 3px 8px 4px; font: 600 11px/1.35 Inter, sans-serif; color: #c9d3ea; pointer-events: auto; cursor: pointer; }
+  .t3 .tg b { display: block; color: #fff; font: 700 12.5px var(--mono); }
+  .t3.me .tg { left: 44px; top: -34px; cursor: default; border-color: #ffb00055; border-left-color: var(--c); padding: 6px 10px 7px; box-shadow: 0 6px 22px #000a; }
+  .t3.me .tg b { font-size: 15px; color: #ffb000; }
+  .t3.me .tg small { display: block; font-size: 11px; color: #9fb0d0; margin-bottom: 4px; }
+  .t3 dl { display: grid; grid-template-columns: auto auto; gap: 1px 10px; margin: 0; }
+  .t3 dt { font: 700 9.5px Inter, sans-serif; letter-spacing: .08em; color: #7f8fb0; text-transform: uppercase; align-self: center; }
+  .t3 dd { margin: 0; font: 700 12px var(--mono); color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
+  .t3.gnd .tg { transform: translate(-50%, 0); left: 0; top: 8px; border-left-width: 1px; cursor: default; pointer-events: none; }
+  #to3d .maplibregl-ctrl-top-left { top: 4px; left: 4px; }
   /* the Flight Wall's route line, along the bottom of the map */
   .to-pathbar { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 500; background: #000000cc; backdrop-filter: blur(6px); border: 1px solid #ffb00040; border-radius: 14px; padding: 6px 20px 2px; pointer-events: none; }
   .to-pathbar:empty { display: none; }
@@ -1317,6 +1342,10 @@
       <div class="srows">
         <div class="srow"><div class="sl"><b>Overhead distance</b><small>How close a plane passes to set off the close-up and the voice. The red dashed circle on the map.</small></div>
           <div class="sval"><input type="range" id="alertMiIn" data-pref="Overhead distance" data-pref-group="Alerts and sound" data-pref-unit=" mi" min="0.2" max="5" step="0.1" aria-label="Overhead distance in miles"><b id="alertMiVal"></b></div></div>
+        <div class="srow"><div class="sl"><b>Close-up shows</b><small>What the overhead close-up opens with: the flat map from above, or a 3D view with planes at their heights. You can also switch on the close-up itself.</small></div>
+          <select id="toViewSel" data-pref="Close-up shows" data-pref-group="Alerts and sound" aria-label="Close-up shows">
+            <option value="flat">Overhead map</option><option value="3d">3D view</option>
+          </select></div>
         <div class="srow"><div class="sl"><b>Emergency bar distance</b><small>Planes squawking 7500, 7600 or 7700 within this distance show in the red bar at the top.</small></div>
           <div class="sval"><input type="range" id="emergNmIn" min="5" max="40" step="5" aria-label="Emergency bar distance in nautical miles" data-pref="Emergency bar distance" data-pref-group="Alerts and sound" data-pref-unit=" nm"><b id="emergNmVal"></b></div></div>
         <label class="srow"><div class="sl"><b>Quiet hours</b><small>No chime or voice between these times. The close-up and pop-ups still show.</small></div>
@@ -1608,7 +1637,9 @@
   </div>
   <div class="to-body">
     <div class="to-info to-left" id="toLeft"></div>
-    <div class="to-mapwrap"><div id="toMap"></div><div class="to-pathbar" id="toPath"></div></div>
+    <div class="to-mapwrap" id="toWrap"><div id="toMap"></div>
+      <div id="to3d" hidden><div id="to3dMap"></div><canvas id="to3dCv"></canvas><div id="to3dTags"></div></div>
+      <div class="to-3dbar"><span id="to3dMore" hidden><button type="button" id="to3dChase" title="Chase view: the camera stays behind the plane and turns with it. Off: you choose the angle by dragging.">🎥 Chase</button><button type="button" id="to3dTall" title="How much taller than real life heights are drawn, so low planes still stand clear of the ground. Click to change."></button></span><button type="button" id="to3dBtn" title="Switch the close-up between the flat map and a 3D view: planes at their real heights, with their paths through the air. Drag to turn and tilt, scroll to zoom."></button></div><div class="to-pathbar" id="toPath"></div></div>
     <div class="to-info to-right" id="toInfo"></div>
   </div>
 </div>
@@ -3526,13 +3557,178 @@ function closeTakeover() {
   stopSpeech();
   toHex = null; clearTimeout(toLeaveTimer); toLeaveTimer = null; clearInterval(toCrumbTimer); toCrumbs = [];
   $('takeover').classList.remove('show');
+  cancelAnimationFrame(t3Raf); t3Raf = 0;
 }
 $('toClose').onclick = () => closeTakeover(true);
 $('toInfo').addEventListener('click', e => { if (e.target.closest('#toPhoto') && !e.target.closest('a')) { toPhotoBump++; const a = current.find(x => x.hex === toHex); if (a) drawTakeover(a); } }); // a click on the photo shows the next one
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && toHex) closeTakeover(true); });
 
+// ---------- 3D view of the close-up ----------
+// MapLibre GL (the same library the OpenFreeMap styles use) draws the ground, tilted. Everything in the air is drawn over it
+// by this page: a canvas for the stems, paths and curtains, and HTML tags for the planes, each placed with the map's own
+// camera matrix so it sits at the plane's real height (times the "Height" setting, so low planes stand clear of the ground).
+let to3dOn = load('skyTo3d', false), t3Tall = load('skyTo3dTall', 3), t3Chase = load('skyTo3dChase', false);
+let t3 = null, t3Starting = false, t3Raf = 0, t3List = [], t3For = null; // t3: { map, M (camera matrix), els }; t3List: the planes in view; t3For: the hex it was last framed for
+const t3Fix = new Map(); // hex -> { lat, lon, t }: when each plane's position last changed, to glide it forward between updates
+const t3Label = () => { $('to3dBtn').textContent = to3dOn ? '🗺 Flat map' : '🧊 3D view'; $('to3dTall').textContent = 'Height ×' + t3Tall; $('to3dChase').classList.toggle('on', t3Chase); $('to3dMore').hidden = !to3dOn; $('toViewSel').value = to3dOn ? '3d' : 'flat'; };
+async function set3d(on) {
+  to3dOn = on; save('skyTo3d', on); t3Label();
+  $('toWrap').classList.toggle('is3d', on); $('to3d').hidden = !on;
+  cancelAnimationFrame(t3Raf); t3Raf = 0;
+  if (!toHex) return; // chosen in Settings with no close-up open: it starts with the next one
+  const a = current.find(x => x.hex === toHex);
+  if (!on) { if (toMap) { toMap.invalidateSize(); if (a) drawTakeover(a); } return; }
+  try {
+    await loadMapGl();
+    if (!t3) t3Init();
+  } catch (e) { toast('The 3D view could not start (it needs the internet the first time, and a browser with WebGL).', '#ff5d73'); return set3d(false); }
+  t3.map.resize(); t3For = null;
+  if (a) drawTakeover(a);
+}
+function t3Init() {
+  const map = new maplibregl.Map({ container: 'to3dMap', style: 'https://tiles.openfreemap.org/styles/fiord', center: [home[1], home[0]], zoom: 11, pitch: 66, maxPitch: 85,
+    attributionControl: { compact: true }, dragPan: false, dragRotate: false, pitchWithRotate: false }); // the view stays on the plane; dragging turns and tilts it (below)
+  t3 = { map, M: null, els: new Map() };
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
+  map.on('load', () => {
+    try { map.setSky({ 'sky-color': '#0b1a3a', 'horizon-color': '#27406e', 'fog-color': '#0b1426', 'sky-horizon-blend': .7, 'horizon-fog-blend': .8, 'fog-ground-blend': .6 }); } catch (e) {}
+    for (const l of map.getStyle().layers) if (l.type === 'symbol' && /highway|road|street|poi/i.test(l.id)) map.setLayoutProperty(l.id, 'visibility', 'none'); // towns and water keep their names; streets would crowd the planes
+    map.addSource('t3', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 't3ring', type: 'line', source: 't3', filter: ['==', ['get', 'k'], 'ring'], paint: { 'line-color': '#ff5d73', 'line-width': 2, 'line-opacity': .8, 'line-dasharray': [3, 3] } });
+    map.addLayer({ id: 't3rwb', type: 'line', source: 't3', filter: ['==', ['get', 'k'], 'rw'], paint: { 'line-color': '#000', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 14, 14] } });
+    map.addLayer({ id: 't3rw', type: 'line', source: 't3', filter: ['==', ['get', 'k'], 'rw'], paint: { 'line-color': '#e8ecf4', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 14, 9] } });
+    // a layer that draws nothing: MapLibre hands it the camera matrix each frame, which t3At uses to place things in the air
+    map.addLayer({ id: 't3cam', type: 'custom', renderingMode: '3d', render: (gl, m) => { t3.M = m; } });
+    const a = current.find(x => x.hex === toHex); if (a) t3Update(a);
+  });
+  // drag: left-right turns the view, up-down tilts it
+  const el = $('to3d'); let from = null;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.tg, .maplibregl-ctrl')) return; from = [e.clientX, e.clientY, map.getBearing(), map.getPitch()]; el.setPointerCapture(e.pointerId); t3Chase && t3SetChase(false); });
+  el.addEventListener('pointermove', e => { if (from) { map.setBearing(from[2] - (e.clientX - from[0]) * .35); map.setPitch(Math.max(0, Math.min(85, from[3] + (e.clientY - from[1]) * .3))); } });
+  el.addEventListener('pointerup', () => { from = null; }); el.addEventListener('pointercancel', () => { from = null; });
+}
+const t3SetChase = on => { t3Chase = on; save('skyTo3dChase', on); t3Label(); };
+// where a plane is right now: its last reported spot, glided forward along its heading (at most 6 seconds)
+function t3Pos(p) {
+  const fx = t3Fix.get(p.hex), secs = fx ? Math.min((Date.now() - fx.t) / 1000, 6) : 0;
+  return p.gs && p.track != null && p.alt !== 'ground' && secs > 0 ? ahead(p, secs) : [p.lat, p.lon];
+}
+// screen position of a point in the air: [x, y] in CSS pixels, or null when it is behind the camera
+function t3At(lat, lon, ft) {
+  const c = maplibregl.MercatorCoordinate.fromLngLat([lon, lat], Math.max(0, ft || 0) * .3048 * t3Tall), m = t3.M;
+  const w = m[3] * c.x + m[7] * c.y + m[11] * c.z + m[15];
+  if (w <= 0) return null;
+  const cv = $('to3dCv');
+  return [((m[0] * c.x + m[4] * c.y + m[8] * c.z + m[12]) / w + 1) / 2 * cv.clientWidth, (1 - (m[1] * c.x + m[5] * c.y + m[9] * c.z + m[13]) / w) / 2 * cv.clientHeight];
+}
+const t3Ft = p => typeof p.alt === 'number' ? p.alt : 0;
+// called with every update of the plane on the close-up: who is in view, what their tags say, and the ground drawings
+function t3Update(a) {
+  if (!t3) return;
+  const now = Date.now();
+  for (const p of current) { const fx = t3Fix.get(p.hex); if (p.lat != null && (!fx || fx.lat !== p.lat || fx.lon !== p.lon)) t3Fix.set(p.hex, { lat: p.lat, lon: p.lon, t: now }); }
+  for (const h of t3Fix.keys()) if (!current.some(p => p.hex === h)) t3Fix.delete(h);
+  const others = current.filter(p => p.hex !== a.hex && p.lat != null && distMi([a.lat, a.lon], [p.lat, p.lon]) < 40)
+    .sort((x, y) => distMi([a.lat, a.lon], [x.lat, x.lon]) - distMi([a.lat, a.lon], [y.lat, y.lon])).slice(0, 25);
+  t3List = [a, ...others];
+  // tags: made once per plane, their words refreshed here, their place set every frame
+  const tags = $('to3dTags'), keep = new Set(['home', ...t3List.map(p => p.hex)]);
+  const el = (key, cls) => { let e = t3.els.get(key); if (!e) { e = Object.assign(document.createElement('div'), { className: 't3 ' + cls }); tags.appendChild(e); t3.els.set(key, e); } e.className = 't3 ' + cls; return e; };
+  const arrow = p => p.vr > 300 ? ' ▲' : p.vr < -300 ? ' ▼' : '';
+  t3List.forEach((p, i) => {
+    const e = el(p.hex, i ? '' : 'me'), color = altColor(p.alt), id = esc(p.flight || p.reg || p.hex.toUpperCase());
+    e.style.setProperty('--c', color); e.style.zIndex = i ? 1 : 5; e.dataset.toHex = i ? p.hex : '';
+    const sub = esc([airlineOf(p) || ownerOf(p), modelOf(p) || p.type].filter(Boolean).join(' · '));
+    e.innerHTML = `<div class="ic">${aircraftSvg(p, color, 0)}</div>` + (i
+      ? `<div class="tg" title="Watch ${id} instead"><b>${id}</b>${esc(fmtAlt(p.alt))}${arrow(p)}${p.gs != null ? ' · ' + esc(speedTxt(p.gs)) : ''}</div>`
+      : `<div class="tg"><b>${id}</b>${sub ? `<small>${sub}</small>` : ''}<dl>
+          <dt>Altitude</dt><dd>${esc(fmtAlt(p.alt))}${arrow(p)}</dd>
+          ${p.gs != null ? `<dt>Speed</dt><dd>${esc(speedTxt(p.gs))}</dd>` : ''}
+          ${p.vr != null ? `<dt>Climb</dt><dd>${p.vr > 0 ? '+' : ''}${Math.round(p.vr).toLocaleString()} ft/min</dd>` : ''}
+          ${p.track != null ? `<dt>Heading</dt><dd>${String(Math.round(p.track)).padStart(3, '0')}° ${compass(p.track)}</dd>` : ''}
+          ${p.dist != null ? `<dt>From home</dt><dd>${esc(distTxt(p.dist, 1))} ${compass(p.brg)}</dd>` : ''}</dl></div>`);
+  });
+  el('home', 'gnd').innerHTML = `<div class="tg" style="--c:#4cc9f0">🏠 ${esc(homeName())}</div>`;
+  const aps = toRunways(a);
+  aps.forEach(ap => { keep.add('ap' + ap.ident); el('ap' + ap.ident, 'gnd').innerHTML = `<div class="tg" style="--c:#e8ecf4"><b>${esc(ap.iata || ap.ident)}</b></div>`; });
+  for (const [k, e] of t3.els) if (!keep.has(k)) { e.remove(); t3.els.delete(k); }
+  t3.aps = aps;
+  // on the ground: the 1-mile ring around home, and the runways near the plane
+  const src = t3.map.getSource('t3');
+  if (src) src.setData({ type: 'FeatureCollection', features: [
+    { type: 'Feature', properties: { k: 'ring' }, geometry: { type: 'LineString', coordinates: Array.from({ length: 65 }, (_, i) => { const q = i / 64 * 2 * Math.PI; return [home[1] + ALERT_MI * Math.sin(q) / (69.17 * Math.cos(toRad(home[0]))), home[0] + ALERT_MI * Math.cos(q) / 69.05]; }) } },
+    ...aps.flatMap(ap => ap.runways.filter(r => !r.water).map(r => ({ type: 'Feature', properties: { k: 'rw' }, geometry: { type: 'LineString', coordinates: [[r.ends[1], r.ends[0]], [r.ends[3], r.ends[2]]] } }))),
+  ] });
+  // a new plane: look from home toward it, zoomed so its whole height (and home, when near) fits
+  if (t3For !== a.hex) {
+    t3For = a.hex; t3.map.resize();
+    const span = Math.max(8000, t3Ft(a) * .3048 * t3Tall * 4.5, Math.min(a.dist || 0, 12) * 1609 * 3);
+    const H = $('to3dCv').clientHeight;
+    t3.map.setPadding({ top: H * .3, bottom: $('toPath').offsetHeight + 20, left: 0, right: 0 }); // the plane's spot on the ground sits low, clear of the route bar, leaving the sky above it
+    t3.map.jumpTo({ center: [a.lon, a.lat], bearing: t3Chase && a.track != null ? a.track : a.brg ?? 0, pitch: 66,
+      zoom: Math.min(15, Math.log2(40075016 * Math.cos(toRad(a.lat)) * H / (512 * span))) });
+  }
+  if (!t3Raf) t3Raf = requestAnimationFrame(t3Frame);
+}
+// every frame: keep the camera on the plane and draw everything that is in the air
+function t3Frame() {
+  t3Raf = to3dOn && toHex ? requestAnimationFrame(t3Frame) : 0;
+  const a = t3List[0];
+  if (!t3Raf || !t3?.M || !a) return;
+  const map = t3.map, [lat, lon] = t3Pos(a);
+  const turn = t3Chase && a.track != null ? ((a.track - map.getBearing() + 540) % 360 - 180) * .04 : 0; // chase: ease round behind the plane
+  map.jumpTo({ center: [lon, lat], bearing: map.getBearing() + turn });
+  const cv = $('to3dCv'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round';
+  const line = (pts, color, width, dash = [], alpha = 1) => { g.beginPath(); let pen = false; for (const p of pts) { if (!p) { pen = false; continue; } pen ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); pen = true; } g.setLineDash(dash); g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = width; g.stroke(); g.globalAlpha = 1; };
+  const squash = Math.cos(toRad(map.getPitch())), bearing = map.getBearing();
+  t3List.forEach((p, i) => {
+    const [la, lo] = i ? t3Pos(p) : [lat, lon], ft = t3Ft(p), color = altColor(p.alt), top = t3At(la, lo, ft), foot = t3At(la, lo, 0), e = t3.els.get(p.hex);
+    if (e) { e.style.display = top ? '' : 'none'; if (top) { e.style.transform = `translate(${top[0].toFixed(1)}px,${top[1].toFixed(1)}px)`; e.firstChild.style.transform = `scaleY(${Math.max(.35, squash).toFixed(3)}) rotate(${((p.track || 0) - bearing).toFixed(1)}deg)`; } }
+    if (!top || !foot) return;
+    // its shadow on the ground and the stem up to it
+    g.beginPath(); g.ellipse(foot[0], foot[1], i ? 5 : 9, (i ? 5 : 9) * Math.max(.3, squash), 0, 0, 7); g.fillStyle = '#000a'; g.fill(); g.strokeStyle = color; g.lineWidth = 1.5; g.setLineDash([]); g.stroke();
+    line([foot, top], color, i ? 1 : 2, [], i ? .45 : .8);
+    if (i) { // other planes: where they have been, on the ground (their heights along the way are not kept)
+      line((tracks.get(p.hex)?.points || []).slice(-40).map(q => t3At(q[0], q[1], 0)).concat([foot]), color, 1.5, [], .35);
+      return;
+    }
+    // the plane being watched: a mark on the stem every 1,000 ft (every 5,000 ft when high), with the height beside it
+    const step = ft > 12000 ? 5000 : 1000; g.font = '600 10px Inter, sans-serif'; g.fillStyle = '#c9d3eacc'; g.textBaseline = 'middle';
+    for (let h = step; h < ft; h += step) { const q = t3At(la, lo, h); if (q) { line([[q[0] - 5, q[1]], [q[0] + 5, q[1]]], color, 1.5); g.fillText((h / 1000) + 'k', q[0] - 26, q[1]); } }
+    // its path through the air for the last 10 minutes: a curtain down to the ground, its shadow, and the path itself coloured by height
+    const since = Date.now() - 10 * 60000;
+    let path = toHist.hex === a.hex ? toHist.pts.filter(q => q[3] >= since && typeof q[2] === 'number').map(q => [q[0], q[1], q[2]]) : [];
+    if (path.length < 2) path = toCrumbs.filter(c => typeof c.alt === 'number').map(c => [c.lat, c.lon, c.alt]);
+    path.push([la, lo, ft]);
+    const up = path.map(q => t3At(q[0], q[1], q[2])), down = path.map(q => t3At(q[0], q[1], 0));
+    for (let k = 1; k < path.length; k++) {
+      if (!up[k] || !up[k - 1] || !down[k] || !down[k - 1]) continue;
+      g.beginPath(); g.moveTo(...up[k - 1]); g.lineTo(...up[k]); g.lineTo(...down[k]); g.lineTo(...down[k - 1]); g.closePath(); g.globalAlpha = .13; g.fillStyle = altColor(path[k][2]); g.fill(); g.globalAlpha = 1;
+    }
+    line(down, '#000', 3, [], .5);
+    for (let k = 1; k < path.length; k++) line([up[k - 1], up[k]], altColor(path[k][2]), 3.5);
+    // where it is heading for the next 2 minutes, climbing or descending as it is now
+    if (p.gs && p.track != null) line(Array.from({ length: 7 }, (_, k) => { const q = ahead({ ...p, lat: la, lon: lo }, k * 20); return t3At(q[0], q[1], Math.max(0, ft + (p.vr || 0) * k / 3)); }), color, 2.5, [2, 9], .8);
+    // the line of sight from home
+    line([t3At(home[0], home[1], 0), top], '#ffb547', 1.5, [5, 5], .7);
+  });
+  // tags on the ground
+  const put = (key, lat, lon) => { const e = t3.els.get(key), q = e && t3At(lat, lon, 0); if (e) { e.style.display = q ? '' : 'none'; if (q) e.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; } };
+  put('home', home[0], home[1]);
+  for (const ap of t3.aps || []) put('ap' + ap.ident, ap.lat, ap.lon);
+}
+$('to3dBtn').onclick = () => set3d(!to3dOn);
+$('toViewSel').addEventListener('change', e => set3d(e.target.value === '3d'));
+$('to3dChase').onclick = () => t3SetChase(!t3Chase);
+$('to3dTall').onclick = () => { t3Tall = { 1: 3, 3: 5, 5: 1 }[t3Tall] || 3; save('skyTo3dTall', t3Tall); t3Label(); t3For = null; const a = current.find(x => x.hex === toHex); if (a) t3Update(a); };
+$('to3dTags').addEventListener('click', e => { const p = current.find(x => x.hex === e.target.closest('.t3')?.dataset.toHex); if (p) openTakeover(p, true); });
+t3Label();
+
 function drawTakeover(a) {
   if (!toMap) return;
+  if (to3dOn) { if (t3) t3Update(a); else if (!t3Starting) { t3Starting = true; set3d(true).finally(() => { t3Starting = false; }); } }
   toLayers.clearLayers();
   const color = altColor(a.alt);
   const trail = tracks.get(a.hex)?.points || [];
@@ -5317,7 +5513,7 @@ const CREDITS = [ // [group, name, what we use it for, link]
   ['Weather and airspace', 'FAA', 'aeronautical charts, TFRs, Special Use Airspace and ARTCC boundaries (public domain)', 'https://www.faa.gov/air_traffic/flight_info/aeronav'],
   ['Ships', 'AISStream.io', 'live ship positions', 'https://aisstream.io'],
   ['Software we build on', 'Leaflet', 'the maps', 'https://leafletjs.com'],
-  ['Software we build on', 'MapLibre GL JS', 'the OpenFreeMap vector maps', 'https://maplibre.org'],
+  ['Software we build on', 'MapLibre GL JS', 'the OpenFreeMap vector maps and the 3D view of the close-up', 'https://maplibre.org'],
   ['Software we build on', 'Kokoro-82M and kokoro-js', 'the optional natural voices (Apache 2.0)', 'https://github.com/hexgrad/kokoro'],
   ['Software we build on', 'Node.js', 'runs the app', 'https://nodejs.org'],
   ['Software we build on', 'Inter and JetBrains Mono', 'the fonts, from Google Fonts', 'https://fonts.google.com'],
@@ -6272,6 +6468,7 @@ const TIPS = {
   '#sweepStrIn': 'How strong the turning radar beam looks when Radar sweep is on in Map Options. Lower is fainter.',
   '#trailStrIn': 'How strong the Flight history lines and the Plane tails look. Lower is fainter.',
   '#trailMinsIn': 'How far back the Flight history lines go. The app remembers up to 3 hours, and starts counting again when it restarts.',
+  '#toViewSel': 'What the overhead close-up opens with: the flat map from above, or the 3D view.',
   '#unitsSel': 'Speeds and distances in knots and nautical miles (as pilots use), mph and miles, or km/h and km. Altitudes are always in feet.',
   '#quietOn': 'Between these times the chime and the voice stay silent. The full-screen close-up and the pop-ups still show.',
   '#bigStats': 'Show the stats under the top bar as big cards with the detail line. Off: one slim strip of pills.',
