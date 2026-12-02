@@ -931,6 +931,8 @@
   /* Share to Facebook */
   .watch-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px 5px 11px; border-radius: 999px; border: 0; background: #f5a524; color: #1a1200; font: 700 12.5px Inter, sans-serif; cursor: pointer; box-shadow: 0 0 0 0 rgba(245,165,36,.55); animation: watchPulse 2.4s ease-out 3; }
   .watch-btn:hover { background: #ffb940; }
+  .watch-btn.alt { background: transparent; color: #f5a524; box-shadow: inset 0 0 0 1.5px #f5a524; animation: none; }
+  .watch-btn.alt:hover { background: #f5a52426; }
   .watch-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   @keyframes watchPulse { 0% { box-shadow: 0 0 0 0 rgba(245,165,36,.55); } 70%, 100% { box-shadow: 0 0 0 9px rgba(245,165,36,0); } }
   @media (prefers-reduced-motion: reduce) { .watch-btn { animation: none; } }
@@ -3558,6 +3560,7 @@ function closeTakeover() {
   toHex = null; clearTimeout(toLeaveTimer); toLeaveTimer = null; clearInterval(toCrumbTimer); toCrumbs = [];
   $('takeover').classList.remove('show');
   cancelAnimationFrame(t3Raf); t3Raf = 0;
+  if (to3dOn !== load('skyTo3d', false)) set3d(!to3dOn, false); // back to the view chosen in Settings after a one-off Watch in 3D
 }
 $('toClose').onclick = () => closeTakeover(true);
 $('toInfo').addEventListener('click', e => { if (e.target.closest('#toPhoto') && !e.target.closest('a')) { toPhotoBump++; const a = current.find(x => x.hex === toHex); if (a) drawTakeover(a); } }); // a click on the photo shows the next one
@@ -3571,8 +3574,8 @@ let to3dOn = load('skyTo3d', false), t3Tall = load('skyTo3dTall', 3), t3Chase = 
 let t3 = null, t3Starting = false, t3Raf = 0, t3List = [], t3For = null; // t3: { map, M (camera matrix), els }; t3List: the planes in view; t3For: the hex it was last framed for
 const t3Fix = new Map(); // hex -> { lat, lon, t }: when each plane's position last changed, to glide it forward between updates
 const t3Label = () => { $('to3dBtn').textContent = to3dOn ? '🗺 Flat map' : '🧊 3D view'; $('to3dTall').textContent = 'Height ×' + t3Tall; $('to3dChase').classList.toggle('on', t3Chase); $('to3dMore').hidden = !to3dOn; $('toViewSel').value = to3dOn ? '3d' : 'flat'; };
-async function set3d(on) {
-  to3dOn = on; save('skyTo3d', on); t3Label();
+async function set3d(on, remember = true) { // remember = false: just for this close-up (the Watch in 3D button)
+  to3dOn = on; if (remember) save('skyTo3d', on); t3Label();
   $('toWrap').classList.toggle('is3d', on); $('to3d').hidden = !on;
   cancelAnimationFrame(t3Raf); t3Raf = 0;
   if (!toHex) return; // chosen in Settings with no close-up open: it starts with the next one
@@ -3588,7 +3591,7 @@ async function set3d(on) {
 function t3Init() {
   const map = new maplibregl.Map({ container: 'to3dMap', style: 'https://tiles.openfreemap.org/styles/fiord', center: [home[1], home[0]], zoom: 11, pitch: 66, maxPitch: 85,
     attributionControl: { compact: true }, dragPan: false, dragRotate: false, pitchWithRotate: false }); // the view stays on the plane; dragging turns and tilts it (below)
-  t3 = { map, M: null, els: new Map() };
+  t3 = { map, M: null, els: new Map(), size: new Map(), slot: new Map() }; // size: each card's width and height; slot: which side of its plane it sits on
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
   map.on('load', () => {
     try { map.setSky({ 'sky-color': '#0b1a3a', 'horizon-color': '#27406e', 'fog-color': '#0b1426', 'sky-horizon-blend': .7, 'horizon-fog-blend': .8, 'fog-ground-blend': .6 }); } catch (e) {}
@@ -3648,10 +3651,11 @@ function t3Update(a) {
           ${p.track != null ? `<dt>Heading</dt><dd>${String(Math.round(p.track)).padStart(3, '0')}° ${compass(p.track)}</dd>` : ''}
           ${p.dist != null ? `<dt>From home</dt><dd>${esc(distTxt(p.dist, 1))} ${compass(p.brg)}</dd>` : ''}</dl></div>`);
   });
+  for (const p of t3List) { const tg = t3.els.get(p.hex).lastChild; tg.style.display = ''; t3.size.set(p.hex, [tg.offsetWidth, tg.offsetHeight]); }
   el('home', 'gnd').innerHTML = `<div class="tg" style="--c:#4cc9f0">🏠 ${esc(homeName())}</div>`;
   const aps = toRunways(a);
   aps.forEach(ap => { keep.add('ap' + ap.ident); el('ap' + ap.ident, 'gnd').innerHTML = `<div class="tg" style="--c:#e8ecf4"><b>${esc(ap.iata || ap.ident)}</b></div>`; });
-  for (const [k, e] of t3.els) if (!keep.has(k)) { e.remove(); t3.els.delete(k); }
+  for (const [k, e] of t3.els) if (!keep.has(k)) { e.remove(); t3.els.delete(k); t3.size.delete(k); t3.slot.delete(k); }
   t3.aps = aps;
   // on the ground: the 1-mile ring around home, and the runways near the plane
   const src = t3.map.getSource('t3');
@@ -3682,10 +3686,23 @@ function t3Frame() {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round';
   const line = (pts, color, width, dash = [], alpha = 1) => { g.beginPath(); let pen = false; for (const p of pts) { if (!p) { pen = false; continue; } pen ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); pen = true; } g.setLineDash(dash); g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = width; g.stroke(); g.globalAlpha = 1; };
-  const squash = Math.cos(toRad(map.getPitch())), bearing = map.getBearing();
+  const squash = Math.cos(toRad(map.getPitch())), bearing = map.getBearing(), placed = [];
+  // Cards never cover each other: each takes the first free spot around its plane (right, left, then above and below),
+  // keeping the spot it had last frame when that is still free. With no free spot the card hides and the plane stays.
+  const seat = (p, i, x, y) => {
+    const tg = t3.els.get(p.hex).lastChild, [w, h] = t3.size.get(p.hex) || [0, 0], gap = i ? 20 : 44;
+    const spots = [[gap, -h / 2], [-gap - w, -h / 2], [gap, -h - 8], [-gap - w, -h - 8], [gap, 10], [-gap - w, 10], [-w / 2, -h - gap], [-w / 2, gap]];
+    const free = ([dx, dy]) => x + dx > 4 && x + dx + w < W - 4 && y + dy > 4 && !placed.some(r => x + dx < r[2] + 6 && x + dx + w > r[0] - 6 && y + dy < r[3] + 6 && y + dy + h > r[1] - 6);
+    let k = t3.slot.get(p.hex); if (k == null || !free(spots[k])) k = spots.findIndex(free);
+    t3.slot.set(p.hex, k < 0 ? null : k);
+    tg.style.display = k < 0 && i ? 'none' : '';
+    const [dx, dy] = spots[Math.max(k, 0)]; // the watched plane's card always shows
+    tg.style.left = dx + 'px'; tg.style.top = dy + 'px';
+    if (k >= 0 || !i) placed.push([x + dx, y + dy, x + dx + w, y + dy + h]);
+  };
   t3List.forEach((p, i) => {
     const [la, lo] = i ? t3Pos(p) : [lat, lon], ft = t3Ft(p), color = altColor(p.alt), top = t3At(la, lo, ft), foot = t3At(la, lo, 0), e = t3.els.get(p.hex);
-    if (e) { e.style.display = top ? '' : 'none'; if (top) { e.style.transform = `translate(${top[0].toFixed(1)}px,${top[1].toFixed(1)}px)`; e.firstChild.style.transform = `scaleY(${Math.max(.35, squash).toFixed(3)}) rotate(${((p.track || 0) - bearing).toFixed(1)}deg)`; } }
+    if (e) { e.style.display = top ? '' : 'none'; if (top) { e.style.transform = `translate(${top[0].toFixed(1)}px,${top[1].toFixed(1)}px)`; e.firstChild.style.transform = `scaleY(${Math.max(.35, squash).toFixed(3)}) rotate(${((p.track || 0) - bearing).toFixed(1)}deg)`; seat(p, i, top[0], top[1]); } }
     if (!top || !foot) return;
     // its shadow on the ground and the stem up to it
     g.beginPath(); g.ellipse(foot[0], foot[1], i ? 5 : 9, (i ? 5 : 9) * Math.max(.3, squash), 0, 0, 7); g.fillStyle = '#000a'; g.fill(); g.strokeStyle = color; g.lineWidth = 1.5; g.setLineDash([]); g.stroke();
@@ -3728,7 +3745,7 @@ t3Label();
 
 function drawTakeover(a) {
   if (!toMap) return;
-  if (to3dOn) { if (t3) t3Update(a); else if (!t3Starting) { t3Starting = true; set3d(true).finally(() => { t3Starting = false; }); } }
+  if (to3dOn) { if (t3) t3Update(a); else if (!t3Starting) { t3Starting = true; set3d(true, false).finally(() => { t3Starting = false; }); } }
   toLayers.clearLayers();
   const color = altColor(a.alt);
   const trail = tracks.get(a.hex)?.points || [];
@@ -4138,7 +4155,7 @@ function ageBadge(year) {
 // Click an airport code or the owner's city and state in this panel: the panel closes and the map goes there (the same as typing it in Jump to)
 $('regBody').addEventListener('click', e => {
   const w = e.target.closest('[data-watch]'), p = w && tracks.get(w.dataset.watch)?.aircraft;
-  if (p) { $('regDlg').close(); openTakeover(p, true); return; }
+  if (p) { $('regDlg').close(); openTakeover(p, true); if (w.dataset.view === '3d' && !to3dOn) set3d(true, false); return; }
   const g = e.target.closest('[data-go]');
   if (!g) return;
   $('regDlg').close(); $('jumpIn').value = g.dataset.go; $('jumpIn').closest('form').requestSubmit();
@@ -4188,7 +4205,7 @@ async function openReg(hex, reg) {
     hex ? adsbxBtn(hex, reg, '🌐 ADS-B Exchange') : '',
     hex ? favBtn(hex, reg, true) : '',
     hex ? shareBtn(hex) : '',
-    hex && tracks.get(hex) ? `<button type="button" class="watch-btn" data-watch="${hex}" title="Open the full-screen close-up for this plane: map, instruments and where to look"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></svg>Watch</button>` : '',
+    hex && tracks.get(hex) ? `<button type="button" class="watch-btn" data-watch="${hex}" title="Open the full-screen close-up for this plane: map, instruments and where to look"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></svg>Watch</button><button type="button" class="watch-btn alt" data-watch="${hex}" data-view="3d" title="Open the close-up for this plane in the 3D view: the plane at its height, with its path through the air">🧊 Watch in 3D</button>` : '',
     a.lat != null ? atcLinks(a) : '',
   ].filter(Boolean).join('');
   const src = F
