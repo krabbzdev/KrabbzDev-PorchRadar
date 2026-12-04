@@ -1799,7 +1799,9 @@ const server = http.createServer(async (req, res) => {
     const carto = url.pathname.match(/^\/api\/carto\/(voyager|positron|darkmatter)\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})@2x\.png$/);
     if (carto) { // CARTO basemaps, passed through so the key stays in settings.json (without one CARTO marks its tiles "API key required")
       const path = { voyager: "rastertiles/voyager", positron: "light_all", darkmatter: "dark_all" }[carto[1]];
-      const r = await get(`https://basemaps.cartocdn.com/${path}/${carto[2]}/${carto[3]}/${carto[4]}@2x.png${settings.cartoKey ? "?key=" + encodeURIComponent(settings.cartoKey) : ""}`, 10000).catch(() => null);
+      const tile = `https://basemaps.cartocdn.com/${path}/${carto[2]}/${carto[3]}/${carto[4]}@2x.png`;
+      let r = await get(tile + (settings.cartoKey ? "?key=" + encodeURIComponent(settings.cartoKey) : ""), 10000).catch(() => null);
+      if (settings.cartoKey && r?.status !== 200) r = await get(tile, 10000).catch(() => null); // a refused key must not blank the map: CARTO still serves the tile without one
       if (!r || r.status !== 200) return send(res, r?.status === 403 || r?.status === 401 ? 403 : 502, "");
       res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=86400" });
       return res.end(r.body);
