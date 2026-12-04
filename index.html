@@ -74,7 +74,7 @@
   .layers-menu[open] > summary { border-color: var(--accent); }
   .layers-menu[open] > summary::after { content: ' ▴'; }
   .layers-menu .lm-count { color: var(--muted); font-size: 11px; }
-  .layers-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 2000; width: 260px; display: flex; flex-direction: column; gap: 9px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  .layers-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 2000; width: 290px; max-height: calc(100vh - 90px); overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
   .layers-pop h5 { margin: 4px 0 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
   .layers-pop h5:first-child { margin-top: 0; }
   .layers-pop label.chk { color: var(--text); }
@@ -737,6 +737,10 @@
   :is(dialog.set-dlg, .layers-pop) label.chk:has(> input[type=checkbox]):not(.line-grid label) { flex-direction: row-reverse; justify-content: space-between; gap: 14px; padding: 3px 0; }
   .layers-pop label.chk:has(> input[type=checkbox]) { padding: 4px 2px; }
   .layers-pop label.chk > span { white-space: nowrap; }
+  .layers-pop .lp-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .layers-pop .lp-l i { flex: none; width: 20px; text-align: center; font-style: normal; }
+  .layers-pop h5 { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; }
+  .layers-pop h5:first-child { border-top: 0; padding-top: 0; }
   .set-body .pane-h { margin: 0 0 14px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
   .set-body .sgrp { margin: 22px 4px 8px; font: 600 13px Inter, sans-serif; color: var(--muted); }
   .set-body .pane-h + section > .sgrp:first-child, .set-body section > .sgrp:first-child { margin-top: 2px; }
@@ -1161,34 +1165,38 @@
   <details class="layers-menu" id="layersMenu">
     <summary title="Choose what the map shows">🗺 Map Options <span class="lm-count" id="layersCount"></span></summary>
     <div class="layers-pop">
-      <h5>Show on the map</h5>
-      <label class="chk"><input type="checkbox" id="showAll" data-pref="Show outside radius" data-pref-group="Map options"> Show planes outside the circle</label>
-      <label class="chk"><input type="checkbox" id="showApts" data-pref="Airports" data-pref-group="Map options" checked> Show Airports</label>
-      <label class="chk" title="A dot at each airport's weather station, coloured by flying conditions: green good, blue marginal, red poor, purple very poor"><input type="checkbox" id="metarOn" data-pref="Airport weather" data-pref-group="Map options"> ⛅ Airport Weather</label>
-      <label class="chk" title="The FAA's temporary flight restrictions (VIP visits, stadiums, fires...) as red areas"><input type="checkbox" id="tfrOn" data-pref="TFRs" data-pref-group="Map options"> ⛔ TFRs</label>
-      <label class="chk" title="The FAA's Special Use Airspace: restricted, prohibited, warning and alert areas and military operations areas. Not for navigation, and it doesn't show when an area is active."><input type="checkbox" id="suaOn" data-pref="Special Use Airspace" data-pref-group="Map options"> 🛡 Special Use Airspace</label>
-      <label class="chk" title="The outlines of the FAA's air route traffic control centers (Miami Center, Jacksonville Center...): which center is watching the sky over each area"><input type="checkbox" id="artccOn" data-pref="ARTCC boundaries" data-pref-group="Map options"> 🗼 ARTCC boundaries</label>
-      <label class="chk" title="The US military's published air-to-air refueling tracks and anchors (from tar1090's map data). Not for navigation, and it doesn't show when one is in use."><input type="checkbox" id="a2aOn" data-pref="A2A refueling" data-pref-group="Map options"> ⛽ US A2A refueling</label>
-      <label class="chk" title="openAIP's aviation map drawn over yours: airspace, airports, navaids and reporting points, worldwide. Needs a free openAIP key in Settings, Map."><input type="checkbox" id="openaipOn" data-pref="openAIP" data-pref-group="Map options"> ✈ openAIP airspace</label>
-      <label class="chk" title="Shade the part of the map where it's night right now"><input type="checkbox" id="nightOn" data-pref="Day/Night" data-pref-group="Map options"> 🌙 Day/Night</label>
-      <label class="chk" title="Live rain radar on the map (US, refreshes every 5 minutes)"><input type="checkbox" id="wxOn" data-pref="Weather radar" data-pref-group="Map options"> 🌧 Show Weather</label>
-      <label class="chk" title="Live rain radar for the whole world, from RainViewer (coarser than the US radar, refreshes every 5 minutes)"><input type="checkbox" id="wxWorld" data-pref="World rain radar" data-pref-group="Map options"> 🌍 World rain radar</label>
-      <label class="chk" title="Live infrared satellite picture of the clouds over the map, from NOAA (refreshes every 10 minutes)"><input type="checkbox" id="irOn" data-pref="Infrared satellite" data-pref-group="Map options"> 🛰 Infrared satellite</label>
-      <label class="chk" title="Mark planes on the plane-alert list (governments, military, police, medical, historic, odd) as interesting, with what they are"><input type="checkbox" id="paOn" data-pref="Interesting planes" data-pref-group="Map options"> ★ Interesting planes</label>
-      <label class="chk" title="A radar beam sweeping round your Tracker Radius"><input type="checkbox" id="sweepOn" data-pref="Radar sweep" data-pref-group="Map options"> 📡 Radar sweep</label>
-      <label class="chk" title="Faint lines across the map showing where every plane has flown in the last 15 minutes to 3 hours (you pick how far back in Settings, Display). The arrival and departure paths show up."><input type="checkbox" id="trailsOn" data-pref="Flight history lines" data-pref-group="Map options"> 〰 Flight history</label>
-      <label class="chk" title="A short tail behind each plane inside your circle, showing where it has just been (the last few minutes)"><input type="checkbox" id="tailsOn" data-pref="Plane tails" data-pref-group="Map options"> ↝ Plane tails</label>
-      <label class="chk" title="Cruise ships and other boats, live (needs a free AISStream.io key in Settings)"><input type="checkbox" id="shipsOn" data-pref="Ships" data-pref-group="Map options"> 🚢 Show Ships</label>
-      <label class="chk" title="Show the FlightAware feeder stats panel on the right of the map (off to start)"><input type="checkbox" id="feederOn" data-pref="Feeder stats panel" data-pref-group="Map options"> 📡 Show Feeder stats</label>
-      <label class="chk" title="Show the Cruise ships panel on the right of the map (off to start). Ships on the map itself are the Show Ships switch above."><input type="checkbox" id="shipsPanelOn" data-pref="Cruise ships panel" data-pref-group="Map options"> 🚢 Show Ships panel</label>
+      <h5>Planes</h5>
+      <label class="chk"><input type="checkbox" id="showAll" data-pref="Show outside radius" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">🛩</i>Planes outside the circle</span></label>
+      <label class="chk" title="Mark planes on the plane-alert list (governments, military, police, medical, historic, odd) as interesting, with what they are"><input type="checkbox" id="paOn" data-pref="Interesting planes" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">★</i>Interesting planes</span></label>
+      <label class="chk" title="Faint lines across the map showing where every plane has flown in the last 15 minutes to 3 hours (you pick how far back in Settings, Display). The arrival and departure paths show up."><input type="checkbox" id="trailsOn" data-pref="Flight history lines" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">〰</i>Flight history lines</span></label>
+      <label class="chk" title="A short tail behind each plane inside your circle, showing where it has just been (the last few minutes)"><input type="checkbox" id="tailsOn" data-pref="Plane tails" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">↝</i>Plane tails</span></label>
+      <label class="chk" title="A radar beam sweeping round your Tracker Radius"><input type="checkbox" id="sweepOn" data-pref="Radar sweep" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">📡</i>Radar sweep</span></label>
+      <h5>Airports and airspace</h5>
+      <label class="chk"><input type="checkbox" id="showApts" data-pref="Airports" data-pref-group="Map options" checked><span class="lp-l"><i aria-hidden="true">🛬</i>Airports</span></label>
+      <label class="chk" title="A dot at each airport's weather station, coloured by flying conditions: green good, blue marginal, red poor, purple very poor"><input type="checkbox" id="metarOn" data-pref="Airport weather" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">⛅</i>Airport weather</span></label>
+      <label class="chk" title="The FAA's temporary flight restrictions (VIP visits, stadiums, fires...) as red areas"><input type="checkbox" id="tfrOn" data-pref="TFRs" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">⛔</i>Flight restrictions (TFRs)</span></label>
+      <label class="chk" title="The FAA's Special Use Airspace: restricted, prohibited, warning and alert areas and military operations areas. Not for navigation, and it doesn't show when an area is active."><input type="checkbox" id="suaOn" data-pref="Special Use Airspace" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">🛡</i>Special use airspace</span></label>
+      <label class="chk" title="The outlines of the FAA's air route traffic control centers (Miami Center, Jacksonville Center...): which center is watching the sky over each area"><input type="checkbox" id="artccOn" data-pref="ARTCC boundaries" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">🗼</i>Control center boundaries</span></label>
+      <label class="chk" title="The US military's published air-to-air refueling tracks and anchors (from tar1090's map data). Not for navigation, and it doesn't show when one is in use."><input type="checkbox" id="a2aOn" data-pref="A2A refueling" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">⛽</i>Military refueling tracks</span></label>
+      <label class="chk" title="openAIP's aviation map drawn over yours: airspace, airports, navaids and reporting points, worldwide. Needs a free openAIP key in Settings, Map."><input type="checkbox" id="openaipOn" data-pref="openAIP" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">✈</i>openAIP airspace</span></label>
+      <h5>Weather and sky</h5>
+      <label class="chk" title="Live rain radar on the map (US, refreshes every 5 minutes)"><input type="checkbox" id="wxOn" data-pref="Weather radar" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">🌧</i>Rain radar (US)</span></label>
+      <label class="chk" title="Live rain radar for the whole world, from RainViewer (coarser than the US radar, refreshes every 5 minutes)"><input type="checkbox" id="wxWorld" data-pref="World rain radar" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">🌍</i>Rain radar (world)</span></label>
+      <label class="chk" title="Live infrared satellite picture of the clouds over the map, from NOAA (refreshes every 10 minutes)"><input type="checkbox" id="irOn" data-pref="Infrared satellite" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">🛰</i>Cloud satellite</span></label>
+      <label class="chk" title="Shade the part of the map where it's night right now"><input type="checkbox" id="nightOn" data-pref="Day/Night" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">🌙</i>Day and night</span></label>
+      <h5>Ships</h5>
+      <label class="chk" title="Cruise ships and other boats, live (needs a free AISStream.io key in Settings)"><input type="checkbox" id="shipsOn" data-pref="Ships" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">🚢</i>Ships</span></label>
+      <h5>Side panels</h5>
+      <label class="chk" title="Show the FlightAware feeder stats panel on the right of the map (off to start)"><input type="checkbox" id="feederOn" data-pref="Feeder stats panel" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">📊</i>Feeder stats</span></label>
+      <label class="chk" title="Show the Cruise ships panel on the right of the map (off to start). Ships on the map itself are the Ships switch above."><input type="checkbox" id="shipsPanelOn" data-pref="Cruise ships panel" data-pref-group="Map options"><span class="lp-l"><i aria-hidden="true">🛳</i>Cruise ships</span></label>
       <h5>Look</h5>
-      <label class="chk" title="How the map looks"><span>🌍 Map</span>
+      <label class="chk" title="How the map looks"><span class="lp-l"><i aria-hidden="true">🗺</i>Map</span>
         <select id="mapStyleSel" data-pref="Map style" data-pref-group="Map" class="chart-sel" aria-label="Map style">
           <option value="dark">Dark</option><option value="dark_dim">Dark, dimmer</option><option value="dark_darkest">Dark, darkest</option><option value="light">Light</option><option value="streets">Streets</option>
           <option value="topo">Topographic</option><option value="satellite">Satellite</option><option value="osm">OpenStreetMap</option><option value="osm_de">OpenStreetMap DE</option><option value="carto_voyager">CARTO Voyager</option><option value="carto_positron">CARTO Positron (light)</option><option value="carto_dark">CARTO Dark Matter</option><option value="ofm_bright">OpenFreeMap Bright</option><option value="ofm_liberty">OpenFreeMap Liberty</option><option value="ofm_positron">OpenFreeMap Positron</option>
           <option value="ofm_dark">OpenFreeMap Dark</option><option value="ofm_fiord">OpenFreeMap Fiord</option><option value="clouds">Satellite, yesterday's clouds</option>
         </select></label>
-      <label class="chk" title="FAA aeronautical charts under the map (US). Not for navigation."><span>🗺 Chart</span>
+      <label class="chk" title="FAA aeronautical charts under the map (US). Not for navigation."><span class="lp-l"><i aria-hidden="true">🧭</i>Chart</span>
         <select id="chartSel" data-pref="Aeronautical chart" data-pref-group="Map" class="chart-sel" aria-label="Aeronautical chart">
           <option value="">None</option><option value="sectional">VFR Sectional</option><option value="terminal">VFR Terminal Area</option>
           <option value="ifrlow">IFR Low Enroute</option><option value="ifrhigh">IFR High Enroute</option>
@@ -4739,11 +4747,11 @@ $('tdList').addEventListener('click', e => {
 // ---------- FlightAware feeder stats (from your FlightAware stats page, refreshed every 30 min) ----------
 // Panel starts closed; remember if the viewer opens it.
 $('stats').open = load('skyStatsOpen', false);
-// The feeder stats panel is hidden to start; 🗺 Map Options > Show Feeder stats brings it back
+// The feeder stats panel is hidden to start; 🗺 Map Options > Feeder stats brings it back
 const setFeederPanel = on => { $('stats').hidden = !on; save('skyFeederOn', on); $('feederOn').checked = on; };
 setFeederPanel(load('skyFeederOn', true));
 $('feederOn').addEventListener('change', e => setFeederPanel(e.target.checked));
-// Same for the Cruise ships panel (Show Ships, above, is the ships on the map itself)
+// Same for the Cruise ships panel (Ships, above, is the ships on the map itself)
 const setShipsPanel = on => { $('ships').hidden = !on; save('skyShipsPanelOn', on); $('shipsPanelOn').checked = on; };
 setShipsPanel(load('skyShipsPanelOn', true));
 $('shipsPanelOn').addEventListener('change', e => setShipsPanel(e.target.checked));
@@ -5381,7 +5389,7 @@ function renderShipPanel() {
       <span>${home ? distTxt(near(s)) + ' ' + compass(bearing(home, [s.lat, s.lon])) : ''}</span></div>`).join('')
     : `<p class="fa-note" style="margin-top:10px">${shipData.status === 'live' ? (exploring ? 'No cruise ships in this area right now.' : 'No cruise ships within about 40 miles right now.') : 'Connecting to AISStream…'}</p>`)
     + (shipData.watch?.ships ? `<div class="fa-note">🌍 Watching ${shipData.watch.ships} cruise ships worldwide · ${shipData.watch.seen} seen so far. Type a ship's name in Jump to.</div>` : '')
-    + `<div class="fa-note">${others > 0 ? `${others} other ship${others > 1 ? 's' : ''} and boats on the map${shipsOn ? '' : ' (tick 🚢 Show Ships)'}. ` : ''}Ship data: AISStream.io</div>`;
+    + `<div class="fa-note">${others > 0 ? `${others} other ship${others > 1 ? 's' : ''} and boats on the map${shipsOn ? '' : ' (turn on 🚢 Ships in Map Options)'}. ` : ''}Ship data: AISStream.io</div>`;
   body.querySelectorAll('.ship-row').forEach(r => r.onclick = () => {
     const s = shipData.ships.find(x => x.mmsi === r.dataset.mmsi), m = shipMarkers.get(r.dataset.mmsi);
     if (!s) return;
