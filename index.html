@@ -3683,7 +3683,7 @@ function t3Update(a) {
     const e = el(p.hex, i ? '' : 'me'), color = altColor(p.alt), id = esc(p.flight || p.reg || p.hex.toUpperCase());
     e.style.setProperty('--c', color); e.style.zIndex = i ? 1 : 5; e.dataset.toHex = i ? p.hex : '';
     const sub = esc([airlineOf(p) || ownerOf(p), modelOf(p) || p.type].filter(Boolean).join(' · '));
-    e.innerHTML = `<div class="ic">${aircraftSvg(p, color, 0)}</div>` + (i
+    e.innerHTML = `<div class="ic"${i ? '' : ' style="display:none"'}>${aircraftSvg(p, color, 0)}</div>` + (i
       ? `<div class="tg" title="Watch ${id} instead"><b>${id}</b>${esc(fmtAlt(p.alt))}${arrow(p)}${p.gs != null ? ' · ' + esc(speedTxt(p.gs)) : ''}</div>`
       : `<div class="tg"><b>${id}</b>${sub ? `<small>${sub}</small>` : ''}<dl>
           <dt>Altitude</dt><dd>${esc(fmtAlt(p.alt))}${arrow(p)}</dd>
@@ -3715,6 +3715,61 @@ function t3Update(a) {
   }
   if (!t3Raf) t3Raf = requestAnimationFrame(t3Frame);
 }
+// ---------- generic 3D aircraft models for the plane being watched in the 3D view ----------
+// Drawn on the canvas with the map's own camera. Each model is a few dozen polygons (x right, y forward, z up, length about 1),
+// turned to the plane's heading, climb angle and bank (the real bank when it sends one, else the simulated one), shaded and sorted far to near.
+const m3 = (() => {
+  const ring = (y, w, h, zc) => Array.from({ length: 8 }, (_, k) => { const q = k * Math.PI / 4; return [w * Math.cos(q), y, zc + h * Math.sin(q)]; });
+  const fuse = (secs, part) => { const r = secs.map(s => ring(...s)), out = []; for (let i = 0; i < r.length - 1; i++) for (let k = 0; k < 8; k++) out.push([[r[i][k], r[i][(k + 1) % 8], r[i + 1][(k + 1) % 8], r[i + 1][k]], part]); return out; };
+  const slab = (o, z0, z1, part) => { const out = [[o.map(([x, y]) => [x, y, z1]), part], [o.map(([x, y]) => [x, y, z0]), part]]; o.forEach(([x, y], i) => { const [x2, y2] = o[(i + 1) % o.length]; out.push([[[x, y, z0], [x2, y2, z0], [x2, y2, z1], [x, y, z1]], part]); }); return out; };
+  const wing = (x0, f0, c0, x1, f1, c1, z, t, part) => { const o = [[x0, f0], [x1, f1], [x1, f1 - c1], [x0, f0 - c0]]; return [...slab(o, z - t, z + t, part), ...slab(o.map(([x, y]) => [-x, y]), z - t, z + t, part)]; };
+  const fin = (o, xh, part) => { const out = [[o.map(([y, z]) => [xh, y, z]), part], [o.map(([y, z]) => [-xh, y, z]), part]]; o.forEach(([y, z], i) => { const [y2, z2] = o[(i + 1) % o.length]; out.push([[[xh, y, z], [xh, y2, z2], [-xh, y2, z2], [-xh, y, z]], part]); }); return out; };
+  const box = (x0, x1, y0, y1, z0, z1, part) => slab([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1, part);
+  const disc = (cx, cy, cz, r, flat) => [[Array.from({ length: 18 }, (_, k) => { const q = k * Math.PI / 9; return flat ? [cx + r * Math.cos(q), cy + r * Math.sin(q), cz] : [cx + r * Math.cos(q), cy, cz + r * Math.sin(q)]; }), 'r']];
+  const LINER = [...fuse([[-.5, .01, .01, .03], [-.43, .035, .04, .03], [-.3, .055, .06, 0], [.3, .055, .06, 0], [.42, .04, .045, -.005], [.5, .006, .006, -.01]], 'b'),
+    ...wing(.05, .08, .16, .47, -.17, .05, -.02, .006, 'w'), ...wing(.03, -.4, .07, .18, -.47, .04, .03, .004, 'w'),
+    ...fin([[-.36, .05], [-.5, .22], [-.54, .22], [-.47, .05]], .004, 'a'), ...box(.14, .19, -.04, .1, -.085, -.03, 'd'), ...box(-.19, -.14, -.04, .1, -.085, -.03, 'd')];
+  const JET = [...fuse([[-.5, .01, .01, 0], [-.4, .04, .04, 0], [-.1, .05, .055, 0], [.3, .05, .05, 0], [.5, .005, .005, -.01]], 'b'),
+    ...wing(.05, .1, .32, .36, -.22, .1, -.01, .006, 'w'), ...wing(.02, -.38, .1, .16, -.47, .06, .02, .004, 'w'),
+    ...fin([[-.34, .05], [-.47, .2], [-.51, .2], [-.46, .05]], .004, 'a'), ...box(.055, .12, -.5, -.2, -.01, .05, 'd'), ...box(-.12, -.055, -.5, -.2, -.01, .05, 'd')];
+  const PROP = [...fuse([[-.5, .005, .005, .02], [-.3, .025, .03, .02], [-.1, .07, .07, 0], [.2, .07, .065, 0], [.45, .05, .05, 0], [.5, .01, .01, 0]], 'b'),
+    ...wing(.06, .12, .22, .5, .12, .18, -.03, .01, 'w'), ...wing(.02, -.4, .09, .2, -.4, .07, .02, .006, 'w'),
+    ...fin([[-.36, .03], [-.5, .2], [-.54, .2], [-.5, .03]], .006, 'a'), ...box(-.045, .045, -.06, .14, .04, .085, 'd'), ...disc(0, .51, 0, .2, false)];
+  const HELI = [...fuse([[-.18, .03, .03, 0], [-.05, .09, .09, 0], [.15, .09, .09, 0], [.3, .04, .05, -.01]], 'b'), ...fuse([[-.15, .012, .015, .02], [-.6, .01, .012, .045]], 'b'),
+    ...fin([[-.55, .04], [-.61, .17], [-.64, .17], [-.62, .04]], .005, 'a'), ...box(-.085, -.075, -.15, .2, -.14, -.13, 'd'), ...box(.075, .085, -.15, .2, -.14, -.13, 'd'),
+    ...box(-.015, .015, -.015, .015, .09, .14, 'd'), ...disc(0, 0, .14, .55, true)];
+  const model = p => isHeli(p) ? [HELI, 70] : isAirliner(p) ? [LINER, 96] : (p.flags & 1) ? [JET, 76] : [PROP, 64]; // [shape, length in pixels]
+  const COL = { b: '#e8edf6', w: '#c3cddf', d: '#2a3345' };
+  // top: the plane's place on screen; E, N, U: how many pixels one metre east, north and up moves it there
+  return { draw(g, p, top, E, N, U, accent, bearing, camPitch) {
+    const [mesh, px] = model(p), gsm = (p.gs || 0) * .5144;
+    const th = typeof p.vr === 'number' && gsm > 5 ? Math.max(-.35, Math.min(.35, Math.atan2(p.vr / 60 * .3048, gsm))) : 0; // climb angle
+    let ph = typeof p.roll === 'number' ? toRad(p.roll) : 0; // bank
+    if (typeof p.roll !== 'number' && simGauges) { const tr = turnRateOf(p); if (tr) ph = Math.atan(gsm * toRad(tr.v) / 9.81); }
+    ph = Math.max(-.6, Math.min(.6, ph));
+    const psi = toRad(p.track || 0), cp = Math.cos(ph), sp = Math.sin(ph), ct = Math.cos(th), st = Math.sin(th), cy = Math.cos(psi), sy = Math.sin(psi);
+    const S = px / (Math.hypot(E[0], E[1], N[0], N[1]) / Math.SQRT2); // metres per model unit, so the model is about px pixels long
+    const B = toRad(bearing), P = toRad(camPitch), view = [Math.sin(B) * Math.sin(P), Math.cos(B) * Math.sin(P), -Math.cos(P)], faces = [];
+    for (const [pts, part] of mesh) {
+      const w = pts.map(([x, y, z]) => { const x1 = x * cp + z * sp, z1 = -x * sp + z * cp, y2 = y * ct - z1 * st, z2 = y * st + z1 * ct; return [x1 * cy + y2 * sy, -x1 * sy + y2 * cy, z2]; });
+      const a = [w[1][0] - w[0][0], w[1][1] - w[0][1], w[1][2] - w[0][2]], b = [w[2][0] - w[0][0], w[2][1] - w[0][1], w[2][2] - w[0][2]];
+      const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nl = Math.hypot(...n);
+      faces.push({ part, depth: w.reduce((t, v) => t + v[0] * view[0] + v[1] * view[1] + v[2] * view[2], 0) / w.length,
+        shade: nl > 1e-9 ? .45 + .55 * Math.abs((n[0] * .35 + n[1] * .25 + n[2] * .9) / nl / 1.0016) : 1,
+        s: w.map(([e, nn, u]) => [top[0] + S * (e * E[0] + nn * N[0] + u * U[0]), top[1] + S * (e * E[1] + nn * N[1] + u * U[1])]) });
+    }
+    faces.sort((f1, f2) => f2.depth - f1.depth); // far first
+    g.save(); g.setLineDash([]); g.lineJoin = 'round';
+    for (const f of faces) {
+      g.beginPath(); f.s.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
+      if (f.part === 'r') { g.globalAlpha = .16; g.fillStyle = '#fff'; g.fill(); g.globalAlpha = 1; continue; } // rotor or propeller disc
+      g.fillStyle = f.part === 'a' ? accent : COL[f.part]; g.fill();
+      g.fillStyle = `rgba(0,0,0,${(1 - f.shade).toFixed(2)})`; g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = .6; g.stroke();
+    }
+    g.restore();
+  } };
+})();
 // every frame: keep the camera on the plane and draw everything that is in the air
 function t3Frame() {
   t3Raf = to3dOn && toHex ? requestAnimationFrame(t3Frame) : 0;
@@ -3771,6 +3826,9 @@ function t3Frame() {
     if (p.gs && p.track != null) line(Array.from({ length: 7 }, (_, k) => { const q = ahead({ ...p, lat: la, lon: lo }, k * 20); return t3At(q[0], q[1], Math.max(0, ft + (p.vr || 0) * k / 3)); }), color, 2.5, [2, 9], .8);
     // the line of sight from home
     line([t3At(home[0], home[1], 0), top], '#ffb547', 1.5, [5, 5], .7);
+    // the plane itself, as a 3D model (the flat icon is hidden for it in t3Update)
+    const dm = 100, pe = t3At(la, lo + dm / (111320 * Math.cos(toRad(la))), ft), pn = t3At(la + dm / 111320, lo, ft), pu = t3At(la, lo, ft + dm / (.3048 * t3Tall));
+    if (pe && pn && pu) { const v = q => [(q[0] - top[0]) / dm, (q[1] - top[1]) / dm]; m3.draw(g, p, top, v(pe), v(pn), v(pu), color, bearing, map.getPitch()); }
   });
   // tags on the ground
   const put = (key, lat, lon) => { const e = t3.els.get(key), q = e && t3At(lat, lon, 0); if (e) { e.style.display = q ? '' : 'none'; if (q) e.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; } };
