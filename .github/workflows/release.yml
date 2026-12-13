@@ -1,11 +1,20 @@
 # Builds KrabbzDev-PorchRadar.exe on GitHub and publishes it as a release.
-# Triggered by pushing a version tag (release.cmd does this).
+# Runs when a version tag is pushed (release.cmd does this), and also when a commit that changes version.json lands on
+# main: the tag (v1.0.76 and so on) is then made here, so a version bump committed to main is enough to publish a release.
+# Nothing here pushes a commit, so it can't trigger itself. If the release for that version already exists, it does nothing.
 
 name: Build and release
 
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: [version.json]
+
+# a tag push and the main push of the same commit (release.cmd sends both) run one after the other, and the second one skips
+concurrency:
+  group: release-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -18,17 +27,35 @@ jobs:
         with:
           fetch-depth: 0 # the release notes live in the annotated tag
 
+      - name: Work out the release tag
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $tag = $env:GITHUB_REF_NAME }
+          else {
+            $v = Get-Content version.json -Raw | ConvertFrom-Json
+            $build = if ($v.patch) { "$($v.build).$($v.patch)" } else { "$($v.build)" }
+            $tag = "v$($v.version).$build"
+          }
+          "TAG=$tag" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Release $tag already exists, nothing to do"; "SKIP=1" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV }
+          $global:LASTEXITCODE = 0
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
 
       - name: Check the app before building
+        if: env.SKIP != '1'
         shell: pwsh
         run: |
           node test/smoke.js
           if ($LASTEXITCODE) { throw 'The release checks failed' }
 
       - name: Build the single .exe
+        if: env.SKIP != '1'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
@@ -51,6 +78,7 @@ jobs:
           npx --yes postject@1.0.0-alpha.6 KrabbzDev-PorchRadar.exe NODE_SEA_BLOB build/sea-prep.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
 
       - name: Build the installer
+        if: env.SKIP != '1'
         shell: pwsh
         run: |
           # Inno Setup comes with GitHub's Windows build machines; install it if a future image drops it
@@ -62,16 +90,19 @@ jobs:
           if ($LASTEXITCODE) { throw 'Installer build failed' }
 
       - name: Publish the release
+        if: env.SKIP != '1'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = Get-Content version.json -Raw | ConvertFrom-Json
-          $notes = (git tag -l --format='%(contents)' $env:GITHUB_REF_NAME) -join "`n"
+          $notes = (git tag -l --format='%(contents)' $env:TAG) -join "`n"
+          # started from main (no annotated tag yet): the commit message is the release note
+          if (-not $notes.Trim()) { $notes = ((git log -1 --format=%s $env:GITHUB_SHA) -replace '^Build [0-9.]+: ', '').Trim() }
           $build = if ($v.patch) { "$($v.build).$($v.patch)" } else { "$($v.build)" }
           if (-not $notes.Trim()) { $notes = "Build $build" }
           # the installer is what people download; the plain .exe is what installed copies update themselves from
           # copies installed before build 72.8 look for the old file names: publish both, so they keep updating and old download links keep working
           Copy-Item KrabbzDev-PorchRadar.exe Krabbz9999-FlightTracker.exe
           Copy-Item dist\KrabbzDev-PorchRadar-Setup.exe dist\Krabbz9999-FlightTracker-Setup.exe
-          gh release create $env:GITHUB_REF_NAME dist\KrabbzDev-PorchRadar-Setup.exe KrabbzDev-PorchRadar.exe dist\Krabbz9999-FlightTracker-Setup.exe Krabbz9999-FlightTracker.exe --title "KrabbzDev's Porch Radar $($v.version) build $build" --notes "$notes"
+          gh release create $env:TAG --target $env:GITHUB_SHA dist\KrabbzDev-PorchRadar-Setup.exe KrabbzDev-PorchRadar.exe dist\Krabbz9999-FlightTracker-Setup.exe Krabbz9999-FlightTracker.exe --title "KrabbzDev's Porch Radar $($v.version) build $build" --notes "$notes"
