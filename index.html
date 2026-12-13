@@ -3217,6 +3217,11 @@ function ahead(a, secs) {
 }
 
 const skipLog = new Map(); // hex -> the last reason logged for it
+const TO_MS = 20000; // how long an automatic close-up stays on one plane
+function nextCloseup() { // that plane's time is up: another plane inside the circle (that has had no turn yet) flips in, else the close-up closes
+  const next = current.filter(a => a.dist != null && a.dist < ALERT_MI && a.alt !== 'ground' && !announced.has(a.hex)).sort((a, b) => a.dist - b.dist)[0];
+  if (next) { stopSpeech(); openTakeover(next); } else closeTakeover();
+}
 function updateTakeover() {
   if (!takeoverOn || !home) return;
   const now = Date.now();
@@ -3237,10 +3242,10 @@ function updateTakeover() {
   if (toHex) {
     const a = current.find(x => x.hex === toHex);
     // leave a few seconds after it moves out (or drops off), so it doesn't flicker at the edge
-    // an automatic close-up shows each plane for 10 s at most
-    if (!toManual && now - toOpenedAt >= 10000) { closeTakeover(); return; }
+    // an automatic close-up shows each plane for 20 s at most, then the next plane inside the circle gets its turn
+    if (!toManual && now - toOpenedAt >= TO_MS) { nextCloseup(); return; }
     if (!a || (!toManual && a.dist > ALERT_MI * 1.2)) {
-      if (!toLeaveTimer) toLeaveTimer = setTimeout(closeTakeover, Math.max(2000, toOpenedAt + 10000 - now));
+      if (!toLeaveTimer) toLeaveTimer = setTimeout(nextCloseup, Math.max(2000, toOpenedAt + TO_MS - Date.now()));
     } else { clearTimeout(toLeaveTimer); toLeaveTimer = null; }
     if (a) drawTakeover(a);
     return;
@@ -3252,15 +3257,15 @@ function updateTakeover() {
 }
 
 function openTakeover(a, manual = false) {
-  toManual = manual; toHex = a.hex; toFitted = false; toOpenedAt = Date.now();
+  toManual = manual; toHex = a.hex; toFitted = false; toOpenedAt = Date.now(); clearTimeout(toLeaveTimer); toLeaveTimer = null;
   $('toBar').dataset.sig = ''; // a new close-up flips its board in again
   toCrumbs = []; toPhotoBump = 0; addCrumb(a); clearInterval(toCrumbTimer);
   toCrumbTimer = setInterval(() => { const p = current.find(x => x.hex === toHex); if (p) { addCrumb(p); drawTakeover(p); } }, 2000);
   // a plane opened by hand from outside the circle keeps its alert for when it gets there
   if (!manual || a.dist < ALERT_MI) { announced.set(a.hex, toOpenedAt); save('skyAnnounced', [...announced]); }
   $('takeover').classList.add('show');
-  clearInterval(toTimerId); // countdown to the automatic close (10 s); a close-up opened by hand stays until closed
-  const tick = () => { const left = Math.max(0, Math.ceil((toOpenedAt + 10000 - Date.now()) / 1000)); $('toTimer').textContent = manual ? 'Esc to close' : `Closes in ${left} s · Esc to close`; };
+  clearInterval(toTimerId); // countdown to the automatic close; a close-up opened by hand stays until closed
+  const tick = () => { const left = Math.max(0, Math.ceil((toOpenedAt + TO_MS - Date.now()) / 1000)); $('toTimer').textContent = manual ? 'Esc to close' : `Closes in ${left} s · Esc to close`; };
   tick(); toTimerId = setInterval(tick, 250);
   if (!toMap) {
     toMap = L.map('toMap', { zoomControl: true, attributionControl: false, scrollWheelZoom: false });
