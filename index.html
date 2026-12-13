@@ -1210,7 +1210,7 @@
     </div>
   </details>
   <details class="layers-menu" id="soundMenu">
-    <summary title="Alerts and sound: the full-screen close-up, the chime and voice, and the volume">🔔 Alerts <span class="lm-count" id="soundCount"></span></summary>
+    <summary title="Alerts and sound: the full-screen close-up, the chime and voice, and the volume">🔔 Alerts <span class="lm-count" id="soundCount"></span> <b id="alertOff" hidden title="Overhead Plane Alert is off, so no close-up will open. Open Alerts to turn it on." style="color:#ff5d73;font-size:11px">⚠ ALERT OFF</b></summary>
     <div class="layers-pop">
       <h5>When a plane is overhead</h5>
       <label class="chk" title="Take over the screen with a close-up when a plane passes inside the overhead circle (size in Settings, Alerts)"><input type="checkbox" id="takeoverOn" data-pref="Overhead Plane Alert" data-pref-group="Alerts and sound" checked> Overhead Plane Alert</label>
@@ -1648,7 +1648,7 @@
 
 <div id="takeover" role="dialog" aria-label="Aircraft overhead">
   <div class="to-bar">
-    <span class="lbl"><b><i></i>Traffic overhead</b><small>Closes by itself · Esc to close</small></span>
+    <span class="lbl"><b><i></i>Traffic overhead</b><small id="toTimer">Closes by itself · Esc to close</small></span>
     <div class="to-bar-info" id="toBar"></div>
     <div class="to-bar-end"><div class="to-status" id="toStatus"></div>
     <button id="toClose" title="Close the close-up (Esc)">✕ Close</button></div>
@@ -3176,8 +3176,9 @@ function render() {
 // ---------- overhead takeover: full-screen close-up when a plane is within ALERT_MI ----------
 let takeoverOn = load('skyTakeover', true);
 $('takeoverOn').checked = takeoverOn;
-$('takeoverOn').addEventListener('change', e => { takeoverOn = e.target.checked; save('skyTakeover', takeoverOn); if (!takeoverOn) closeTakeover(); });
-let toHex = null, toMap = null, toLayers = null, toLeaveTimer = null, toFitted = false, toOpenedAt = 0;
+const showAlertOff = () => { $('alertOff').hidden = $('takeoverOn').checked; }; showAlertOff(); // a visible warning while the overhead alert is off
+$('takeoverOn').addEventListener('change', e => { takeoverOn = e.target.checked; save('skyTakeover', takeoverOn); showAlertOff(); if (!takeoverOn) closeTakeover(); });
+let toTimerId = 0, toHex = null, toMap = null, toLayers = null, toLeaveTimer = null, toFitted = false, toOpenedAt = 0;
 // While the overhead close-up is open, a marker is dropped on the plane's position every 2 seconds, each with its speed,
 // heading, altitude and position written beside it.
 let toCrumbs = [], toCrumbTimer = null, toPhotoBump = 0; const toPreloaded = new Set(); // toPhotoBump: clicks on the photo move it on
@@ -3226,9 +3227,10 @@ function updateTakeover() {
   if (toHex) {
     const a = current.find(x => x.hex === toHex);
     // leave a few seconds after it moves out (or drops off), so it doesn't flicker at the edge
-    // jets cross the 1-mile circle in ~20 s, so keep it up at least 20 s from opening
+    // an automatic close-up shows each plane for 10 s at most
+    if (!toManual && now - toOpenedAt >= 10000) { closeTakeover(); return; }
     if (!a || (!toManual && a.dist > ALERT_MI * 1.2)) {
-      if (!toLeaveTimer) toLeaveTimer = setTimeout(closeTakeover, Math.max(5000, toOpenedAt + 20000 - now));
+      if (!toLeaveTimer) toLeaveTimer = setTimeout(closeTakeover, Math.max(2000, toOpenedAt + 10000 - now));
     } else { clearTimeout(toLeaveTimer); toLeaveTimer = null; }
     if (a) drawTakeover(a);
     return;
@@ -3247,6 +3249,9 @@ function openTakeover(a, manual = false) {
   // a plane opened by hand from outside the circle keeps its alert for when it gets there
   if (!manual || a.dist < ALERT_MI) { announced.set(a.hex, toOpenedAt); save('skyAnnounced', [...announced]); }
   $('takeover').classList.add('show');
+  clearInterval(toTimerId); // countdown to the automatic close (10 s); a close-up opened by hand stays until closed
+  const tick = () => { const left = Math.max(0, Math.ceil((toOpenedAt + 10000 - Date.now()) / 1000)); $('toTimer').textContent = manual ? 'Esc to close' : `Closes in ${left} s · Esc to close`; };
+  tick(); toTimerId = setInterval(tick, 250);
   if (!toMap) {
     toMap = L.map('toMap', { zoomControl: true, attributionControl: false, scrollWheelZoom: false });
     // a plain dark map (like the Flight Wall's), so the plane, its trail and labels stand out; place names on top
@@ -3583,7 +3588,7 @@ function alertSound(hex) {
 
 function closeTakeover() {
   stopSpeech();
-  toHex = null; clearTimeout(toLeaveTimer); toLeaveTimer = null; clearInterval(toCrumbTimer); toCrumbs = [];
+  toHex = null; clearTimeout(toLeaveTimer); toLeaveTimer = null; clearInterval(toCrumbTimer); clearInterval(toTimerId); toCrumbs = [];
   $('takeover').classList.remove('show');
   cancelAnimationFrame(t3Raf); t3Raf = 0;
   if (to3dOn !== load('skyTo3d', false)) set3d(!to3dOn, false); // back to the view chosen in Settings after a one-off Watch in 3D

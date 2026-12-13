@@ -162,7 +162,8 @@ async function stockPhoto(model, mfr = '', type = '') {
   let out = null, failed = false;
   const WIKI = 'https://en.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=pageimages|info&inprop=url&piprop=thumbnail&pithumbsize=480';
 
-  const article = type && (await loadTypeIndex())[type.toUpperCase()];
+  const TYPE_ALIAS = { S22T: 'Cirrus SR22' }; // type codes the Wikipedia list doesn't match to a photo
+  const article = type && (TYPE_ALIAS[type.toUpperCase()] || (await loadTypeIndex())[type.toUpperCase()]);
   if (article) {
     try {
       const r = await get(WIKI + '&titles=' + encodeURIComponent(article));
