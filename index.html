@@ -612,6 +612,8 @@
   .leaflet-control.zoom-pct:hover { background: #f4f4f4; }
   #version a { color: var(--accent); text-decoration: none; pointer-events: auto; }
   #version a:hover { text-decoration: underline; }
+  #map .leaflet-bottom { bottom: 26px; } /* the map's Replay button and credit sit above the fixed version line */
+  aside { padding-bottom: 72px; } /* the last panel scrolls up clear of the Feedback button and the version line */
   #soundLock { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2500; background: #3a2a10; color: #ffd27a;
     border: 1px solid #ffb547; border-radius: 999px; padding: 9px 18px; font: 14px Inter, sans-serif; cursor: pointer; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
   #soundLock b { color: #fff; }
