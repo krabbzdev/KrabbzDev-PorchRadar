@@ -718,7 +718,7 @@ async function localAircraft() {
   return null;
 }
 // what changes second to second: taken from your receiver when it has a fresher position than the internet
-const RX_LIVE = ['lat', 'lon', 'alt_baro', 'alt_geom', 'gs', 'track', 'baro_rate', 'geom_rate', 'squawk', 'seen_pos', 'seen', 'nav_altitude_mcp', 'nav_qnh', 'emergency', 'rssi'];
+const RX_LIVE = ['lat', 'lon', 'alt_baro', 'alt_geom', 'gs', 'track', 'baro_rate', 'geom_rate', 'squawk', 'seen_pos', 'seen', 'nav_altitude_mcp', 'nav_qnh', 'roll', 'track_rate', 'ias', 'tas', 'mach', 'emergency', 'rssi'];
 let rxStats = null; // what the last update took from your receiver, for Settings > Feeder > Test receiver
 function mergeLocal(json, loc) {
   const netCount = json.aircraft.length, st = { at: Date.now(), both: 0, newer: 0, gain: 0, onlyRx: 0, netOnly: 0, total: 0 };

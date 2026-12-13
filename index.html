@@ -565,8 +565,14 @@
   .to-size .sz b { font: 600 15px var(--mono); text-align: right; }
   .to-size small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
   /* the instrument panel on the close-up */
-  .to-inst { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 14px; padding: 12px 8px 10px; border-radius: 14px; background: linear-gradient(180deg, #10151f, #05080e); border: 1px solid #2a3350; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
-  .to-inst figure { margin: 0; text-align: center; min-width: 0; }
+  .to-inst { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 6px; margin-top: 14px; padding: 12px 8px 10px; border-radius: 14px; background: linear-gradient(180deg, #10151f, #05080e); border: 1px solid #2a3350; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+  .to-inst figure { margin: 0; text-align: center; min-width: 0; flex: 0 0 calc((100% - 12px) / 3); }
+  .to-inst .sky { fill: #2f7fd1; } .to-inst .gnd { fill: #8a5a2b; } .to-inst .hzn { stroke: #fff; stroke-width: 1.4; }
+  .to-inst circle.ring { fill: none; } .to-inst .own { fill: none; stroke: #ffb547; stroke-width: 2.6; }
+  .to-inst .tube { fill: #0b1020; stroke: #46526f; } .to-inst .ball { fill: #e8ecf6; stroke: none; }
+  .to-inst .needle.fat { stroke-width: 4.4; } .to-inst .tenk { fill: #e8ecf6; }
+  .to-inst text.set { fill: #fff; font-size: 8px; }
+  .to-inst .simtag rect { fill: #3a2a05; stroke: #ffb547; stroke-width: .8; } .to-inst .simtag text { fill: #ffb547; font: 700 7px var(--mono); }
   .to-inst svg { width: 100%; max-width: 132px; }
   .to-inst .dial { fill: #070b13; stroke: #46526f; stroke-width: 2; }
   .to-inst line { stroke: #dfe5f2; stroke-width: 1.2; }
@@ -1399,6 +1405,8 @@
           </select></div>
         <label class="srow"><div class="sl"><b>Big stat cards</b><small>Off: one slim strip of pills under the top bar.</small></div>
           <input type="checkbox" id="bigStats" data-pref="Big stat cards" data-pref-group="Display"></label>
+        <label class="srow"><div class="sl"><b>Simulated gauges</b><small>The overhead close-up's attitude indicator and slip ball. Planes don't broadcast these, so they are worked out from the climb and turn and marked SIM. Off: only real data.</small></div>
+          <input type="checkbox" id="simGauges" data-pref="Simulated gauges" data-pref-group="Display"></label>
         <div class="srow"><div class="sl"><b>Start zoom</b><small>Where the map starts, and where the zoom % button returns. 100% shows your whole radius.</small></div>
           <select id="startZoom" data-pref="Start zoom" data-pref-group="Display" aria-label="Start zoom">
             <option value="0">100% (whole radius)</option><option value="1">200%</option><option value="2">400%</option><option value="3">800%</option>
@@ -1730,6 +1738,7 @@ document.documentElement.dataset.theme = THEMES.includes(load('skyTheme', 'radar
 $('themeSel').value = document.documentElement.dataset.theme;
 $('themeSel').addEventListener('change', e => setTheme(e.target.value, true));
 let home = null; // comes from the app's settings (see init)
+let simGauges = load('skySimGauges', true); // Settings > Display: the simulated attitude pitch/bank and slip ball on the close-up
 let paOn = load('skyPlaneAlert', true); // ★ Interesting planes (Map Options): planes on the plane-alert list count as interesting, or military
 let radius = +load('skyRadius', 21) || 21; // 21 miles = 18 nautical miles
 let showAll = load('skyShowAll', true);
@@ -1848,6 +1857,10 @@ const INFO = {
   'Speed': 'How fast the plane is moving over the ground. A wind blowing from behind makes it go faster, like walking on a moving walkway at the airport. A wind blowing in its face slows it down.',
   'Distance': 'How far away the plane is from your home, and which way to look for it. N means north, S south, E east and W west.',
   'Heading': 'Which way the plane\'s nose is pointing, like a compass. 0° (or 360°) is north, 90° is east, 180° is south and 270° is west.',
+  'Airspeed': 'How fast the air is rushing past the plane. Pilots fly by this number, not by speed over the ground. Only some planes send it, so most of the time this dial shows ground speed instead.',
+  'Attitude': 'Shows how the plane is tilted, like a level on a shelf. Blue is the sky, brown is the ground. Planes don\'t send their tilt over the radio, so when this says SIM it is a pretend picture worked out from how fast the plane is climbing and turning.',
+  'Altimeter': 'How high the plane is, like the one in the cockpit. The long hand counts hundreds of feet, the short fat hand counts thousands, and the little dot counts tens of thousands. The small window is the air-pressure setting the pilots dialled in.',
+  'Turn rate': 'How fast the plane is turning. The little airplane tips toward the turn. When its wings line up with the marks, it is making a standard turn: a full circle in 2 minutes. The ball at the bottom (SIM) is pretend: it shows if the turn is smooth.',
   'Vertical speed': 'How fast the plane is going up or down. A plus number means it\'s climbing, like going up stairs. A minus number means it\'s coming down, like going down a slide, usually because it\'s getting ready to land.',
   'Squawk': 'A 4-number code the plane\'s radio box sends out, like a name tag. Air traffic controllers give each plane its own code so they can tell which dot on their screen is which plane. A few codes are special: 1200 means the pilot is flying on their own without talking to controllers, 7700 means an emergency, 7600 means the radio is broken, and 7500 means the plane is being hijacked.',
   'Tracked': 'How long this app has been watching the plane, since it first came close enough to hear.',
@@ -2038,6 +2051,8 @@ function setInfrared(on) {
 }
 $('irOn').addEventListener('change', e => setInfrared(e.target.checked));
 setInfrared(irOn);
+$('simGauges').checked = simGauges;
+$('simGauges').addEventListener('change', e => { simGauges = e.target.checked; save('skySimGauges', simGauges); });
 $('paOn').checked = paOn;
 $('paOn').addEventListener('change', e => { paOn = e.target.checked; save('skyPlaneAlert', paOn); update(rawCache()); });
 map.createPane('airports').style.zIndex = 450; // above rings and trails, below planes
@@ -2866,6 +2881,7 @@ function normalize(raw) {
     flags: (raw.dbFlags || 0) & 3, // 1 = military, 2 = interesting; privacy flags (4, 8) deliberately ignored
     year: raw.year || null,
     category: raw.category || '',
+    roll: raw.roll ?? null, trackRate: raw.track_rate ?? null, ias: raw.ias ?? null, tas: raw.tas ?? null, mach: raw.mach ?? null, // bank, turn rate and airspeeds, for the few planes that send them
     ws: raw.ws ?? null, wd: raw.wd ?? null, oat: raw.oat ?? null, // wind and outside temperature, when the plane reports them
     visits: raw.vis || 0, lastVisit: raw.vprev || null,
   };
@@ -4039,21 +4055,85 @@ $('toInfo').addEventListener('click', e => {
 });
 
 // ---------- flight instruments for the overhead close-up, drawn as SVG ----------
-// Left to right, like a cockpit panel: airspeed dial (knots x100), heading rose (the card turns so the plane's
-// heading is at the top; the blue marker points to home), and the altitude in a box inside a vertical-speed dial.
+// Six dials laid out like a cockpit panel. Top row: airspeed, attitude, altimeter. Bottom row: turn, heading, vertical speed.
+// Real data: airspeed (indicated or true when the plane reports it, ground speed otherwise), altimeter, heading (its track),
+// vertical speed, and turn rate (the plane's own when it reports it, else worked out from how its track changes).
+// Simulated (marked SIM, and Settings > Display > Simulated gauges turns them off): the attitude indicator's pitch and bank, and the
+// slip ball. ADS-B never broadcasts pitch or slip, and almost no plane broadcasts bank, so the sim works them out from the climb rate and the
+// turn. A plane that does broadcast its bank (roll) shows the real bank automatically.
+const toTurn = new Map(); // hex -> [[ms, track]] the last few seconds, to work out the turn rate
+function turnRateOf(a) {
+  if (typeof a.trackRate === 'number') return { v: a.trackRate, real: true };
+  if (typeof a.track !== 'number') return null;
+  const now = Date.now();
+  let h = toTurn.get(a.hex);
+  if (!h) { h = []; toTurn.set(a.hex, h); if (toTurn.size > 60) for (const [k, v] of toTurn) if (now - v[v.length - 1][0] > 60000) toTurn.delete(k); }
+  if (!h.length || now - h[h.length - 1][0] >= 900) h.push([now, a.track]);
+  while (h.length && now - h[0][0] > 20000) h.shift();
+  const ref = h.find(p => now - p[0] <= 12000), last = h[h.length - 1];
+  if (!ref || last[0] - ref[0] < 4000) return null; // not enough history yet
+  return { v: (((last[1] - ref[1] + 540) % 360) - 180) / ((last[0] - ref[0]) / 1000), real: false }; // degrees per second, + is a right turn
+}
 function toInstruments(a) {
   const pol = (r, deg) => { const t = (deg - 90) * Math.PI / 180; return [(60 + r * Math.cos(t)).toFixed(1), (60 + r * Math.sin(t)).toFixed(1)]; };
   const tick = (deg, r1, r2) => { const [x1, y1] = pol(r1, deg), [x2, y2] = pol(r2, deg); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; };
   const label = (deg, r, s, cls = '') => { const [x, y] = pol(r, deg); return `<text x="${x}" y="${(+y + 3).toFixed(1)}" class="${cls}">${s}</text>`; };
   const needle = (deg, r) => { const [x, y] = pol(r, deg); return `<line class="needle" x1="60" y1="60" x2="${x}" y2="${y}"/><circle class="hub" cx="60" cy="60" r="3.5"/>`; };
   const dial = '<circle class="dial" cx="60" cy="60" r="56"/>';
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const simTag = t => `<g class="simtag"><title>${t}</title><rect x="88" y="2" width="30" height="12" rx="3"/><text x="103" y="10.5">SIM</text></g>`;
 
-  // airspeed: 0 to 600 knots over 300 degrees
-  const kt = typeof a.gs === 'number' ? a.gs : null, asiDeg = v => -150 + Math.min(600, Math.max(0, v)) / 2;
+  // airspeed: 0 to 600 knots over 300 degrees. Indicated airspeed or true airspeed when the plane reports one, otherwise ground speed.
+  const spd = typeof a.ias === 'number' ? { kt: a.ias, tag: 'IAS', name: 'Indicated speed', info: 'Airspeed' }
+    : typeof a.tas === 'number' ? { kt: a.tas, tag: 'TAS', name: 'True airspeed', info: 'Airspeed' }
+    : { kt: typeof a.gs === 'number' ? a.gs : null, tag: 'GS', name: 'Ground speed', info: 'Speed' };
+  const kt = spd.kt, asiDeg = v => -150 + Math.min(600, Math.max(0, v)) / 2;
   let asi = dial;
   for (let v = 0; v <= 600; v += 25) asi += tick(asiDeg(v), v % 100 ? 49 : 45, 54);
   for (let v = 0; v <= 600; v += 100) asi += label(asiDeg(v), 37, v / 100);
-  asi += `<text x="60" y="84" class="unit">KT x100</text>` + (kt == null ? '' : needle(asiDeg(kt), 44));
+  asi += `<text x="60" y="84" class="unit">KT x100</text><text x="60" y="96" class="unit">${spd.tag}</text>` + (kt == null ? '' : needle(asiDeg(kt), 44));
+
+  // turn: the plane's own turn rate when it sends one, otherwise worked out from the track over the last 12 seconds
+  const turn = turnRateOf(a), simOn = simGauges;
+  const rate = turn ? clamp(turn.v, -4.5, 4.5) : 0; // 3 degrees a second is a standard-rate turn, 2 minutes for a full circle
+  let tc = dial + '<text x="60" y="26" class="unit">2 MIN</text><text x="14" y="42" class="unit">L</text><text x="106" y="42" class="unit">R</text>';
+  for (const d of [250, 270, 90, 110]) tc += tick(d, d % 90 ? 44 : 46, 54);
+  tc += `<g transform="rotate(${(rate / 3 * 20).toFixed(1)} 60 58)"><path class="ownship" d="M16 57 H104 V61 H68 V70 H75 V73 H45 V70 H52 V61 H16z"/><path class="ownship" d="M58 44 h4 v13 h-4z"/></g>`;
+  if (simOn) tc += '<rect class="tube" x="36" y="86" width="48" height="14" rx="7"/><line x1="54" y1="86" x2="54" y2="100"/><line x1="66" y1="86" x2="66" y2="100"/><circle class="ball" cx="60" cy="93" r="4.6"/>' + simTag('Simulated: the slip ball can\'t be known from the broadcast, so it stays centred');
+  const turnTxt = !turn ? '—' : Math.abs(turn.v) < 0.3 ? 'Straight' : `${turn.v > 0 ? 'Right' : 'Left'} ${Math.abs(turn.v).toFixed(1)}°/s`;
+
+  // attitude: bank is the plane's own roll when it sends one, else the bank a turn that tight needs. Pitch is always simulated (from the climb angle).
+  const realRoll = typeof a.roll === 'number';
+  const kts = a.ias ?? a.tas ?? a.gs ?? null;
+  const bank = realRoll ? clamp(a.roll, -60, 60)
+    : simOn && turn && kts != null ? clamp(Math.atan(turn.v * Math.PI / 180 * kts * 0.5144 / 9.81) * 180 / Math.PI, -45, 45) : 0;
+  const pitch = simOn && typeof a.vr === 'number' && a.gs > 20 ? clamp(Math.atan2(a.vr, a.gs * 101.269) * 180 / Math.PI, -20, 20) : 0;
+  let att = '';
+  if (simOn || realRoll) {
+    let ladder = '';
+    for (let p = -20; p <= 20; p += 5) if (p) ladder += `<line x1="${p % 10 ? 52 : 46}" y1="${(60 - p * 2.2).toFixed(1)}" x2="${p % 10 ? 68 : 74}" y2="${(60 - p * 2.2).toFixed(1)}"/>`;
+    att = `<defs><clipPath id="attClip"><circle cx="60" cy="60" r="54"/></clipPath></defs><g clip-path="url(#attClip)"><g transform="rotate(${(-bank).toFixed(1)} 60 60)"><g transform="translate(0 ${(pitch * 2.2).toFixed(1)})">`
+      + `<rect class="sky" x="-80" y="-220" width="280" height="280"/><rect class="gnd" x="-80" y="60" width="280" height="280"/><line class="hzn" x1="-80" y1="60" x2="200" y2="60"/>${ladder}</g></g></g>`
+      + '<circle class="dial ring" cx="60" cy="60" r="55"/>';
+    for (const d of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) att += tick(d, d % 30 && d % 45 ? 50 : 47, 54);
+    att += `<g transform="rotate(${(-bank).toFixed(1)} 60 60)"><path class="lubber" d="M60 15 l-4.5 -8 h9z"/></g>`
+      + '<path class="own" d="M20 60 h26 v6 M100 60 h-26 v6"/><circle class="hub" cx="60" cy="60" r="2.8"/>'
+      + (realRoll && simOn ? simTag('Bank is real, from the plane. Pitch is simulated from its climb rate') : realRoll ? '' : simTag('Simulated: ADS-B has no pitch or bank, so this is worked out from the climb rate and the turn'));
+  }
+  const attTxt = !simOn && !realRoll ? '' : Math.abs(bank) < 1.5 ? 'Wings level' : `Bank ${Math.round(Math.abs(bank))}° ${bank > 0 ? 'R' : 'L'}`;
+
+  // altimeter: hundreds hand, thousands hand and a small ten-thousands hand, with the plane's pressure setting in the window when it sends one
+  const alt = typeof a.alt === 'number' ? a.alt : null, ground = a.alt === 'ground';
+  const altV = ground ? 0 : alt;
+  let alm = dial;
+  for (let v = 0; v < 1000; v += 50) alm += tick(v * .36, v % 100 ? 50 : 46, 54);
+  for (let n = 0; n < 10; n++) alm += label(n * 36, 38, n);
+  const setTxt = a.qnh != null ? (a.qnh * 0.02953).toFixed(2) : 'STD';
+  alm += `<rect class="box" x="76" y="51" width="32" height="14" rx="2"/><text x="92" y="61.5" class="unit set">${setTxt}</text>`;
+  if (altV != null) {
+    const [x1, y1] = pol(44, altV % 1000 * .36), [x2, y2] = pol(28, altV % 10000 * .036), [x3, y3] = pol(52, altV / 100000 * 360 % 360);
+    alm += `<line class="needle" x1="60" y1="60" x2="${x1}" y2="${y1}"/><line class="needle fat" x1="60" y1="60" x2="${x2}" y2="${y2}"/><circle class="tenk" cx="${x3}" cy="${y3}" r="2.6"/><circle class="hub" cx="60" cy="60" r="3.5"/>`;
+  }
 
   // heading: the compass card turns under a fixed plane
   const trk = a.track ?? null, homeBrg = a.brg != null ? (a.brg + 180) % 360 : null; // a.brg is home -> plane
@@ -4075,7 +4155,10 @@ function toInstruments(a) {
 
   const fig = (svg, value, name, info) => `<figure><svg viewBox="0 0 120 120" role="img" aria-label="${name}: ${value}">${svg}</svg><figcaption><b>${value}</b>${name}${infoBtn(info)}</figcaption>${infoText(info)}</figure>`;
   return `<div class="to-inst">`
-    + fig(asi, speedTxt(a.gs) || '—', 'Speed', 'Speed')
+    + fig(asi, speedTxt(kt) || '—', spd.name, spd.info)
+    + (att ? fig(att, attTxt, 'Attitude', 'Attitude') : '')
+    + fig(alm, fmtAlt(a.alt), 'Altitude', 'Altimeter')
+    + fig(tc, turnTxt, 'Turn', 'Turn rate')
     + fig(hsi, trk != null ? String(Math.round(trk)).padStart(3, '0') + '° ' + compass(trk) : '—', 'Heading', 'Heading')
     + fig(vsi, fmtAlt(a.alt), fpmTxt(a.vr) || 'Level', 'Vertical speed')
     + `</div>`;
