@@ -1751,7 +1751,7 @@ setBigStats(load('skyBigStats', true));
 $('bigStats').addEventListener('change', e => { setBigStats(e.target.checked); map.invalidateSize(); }); // the map's box changed height
 let uiScale = load('skyUiScale', 1);
 let refreshSecs = load('skyRefresh', 2), smoothMove = load('skySmooth', true); // Settings > Look > Plane movement
-let DEFAULT_ZOOM_STEPS = load('skyStartZoom', 0); // zoom steps past the view that fits the whole Tracker Radius (Settings > Look > Start zoom)
+let DEFAULT_ZOOM_STEPS = load('skyStartZoom', 1); // zoom steps past the view that fits the whole Tracker Radius (Settings > Look > Start zoom)
 // --ui lets the CSS divide window-relative sizes (vh/vw) by the zoom, so the page still fills the window
 const applyUiScale = () => { const r = document.documentElement; r.style.zoom = uiScale; r.style.setProperty('--ui', uiScale); };
 applyUiScale();
