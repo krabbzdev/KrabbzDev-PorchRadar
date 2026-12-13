@@ -3184,12 +3184,13 @@ let toCrumbs = [], toCrumbTimer = null, toPhotoBump = 0; const toPreloaded = new
 const addCrumb = a => toCrumbs.push({ lat: a.lat, lon: a.lon, gs: a.gs, track: a.track, alt: a.alt, vr: a.vr, t: Date.now() });
 let toManual = false; // the close-up was opened by a click in Also nearby: it stays until closed or the plane drops off
 let toHist = { hex: null, pts: [], at: 0 }; // the server's track of the plane on the close-up, refreshed every 10 s
-// hex -> last time it was inside the radius. Each plane gets one takeover/announcement per visit:
-// it's forgotten only after 2 min outside the radius, and kept across page reloads.
+// hex -> last time it was inside the overhead circle. Each plane gets one takeover/announcement per pass:
+// it's forgotten after 2 min outside the overhead circle (so a plane that loops back alerts again), and kept across page reloads.
 const announced = new Map(load('skyAnnounced', []));
 function trackAnnounced(now) {
   for (const [hex, t] of announced) {
-    if (current.find(x => x.hex === hex)?.inside) announced.set(hex, now);
+    const p = current.find(x => x.hex === hex);
+    if (p && p.dist != null && p.dist <= ALERT_MI) announced.set(hex, now);
     else if (now - t > 2 * 60000) announced.delete(hex);
   }
   save('skyAnnounced', [...announced]);
@@ -3243,7 +3244,8 @@ function openTakeover(a, manual = false) {
   $('toBar').dataset.sig = ''; // a new close-up flips its board in again
   toCrumbs = []; toPhotoBump = 0; addCrumb(a); clearInterval(toCrumbTimer);
   toCrumbTimer = setInterval(() => { const p = current.find(x => x.hex === toHex); if (p) { addCrumb(p); drawTakeover(p); } }, 2000);
-  announced.set(a.hex, toOpenedAt); save('skyAnnounced', [...announced]);
+  // a plane opened by hand from outside the circle keeps its alert for when it gets there
+  if (!manual || a.dist < ALERT_MI) { announced.set(a.hex, toOpenedAt); save('skyAnnounced', [...announced]); }
   $('takeover').classList.add('show');
   if (!toMap) {
     toMap = L.map('toMap', { zoomControl: true, attributionControl: false, scrollWheelZoom: false });
