@@ -3214,10 +3214,18 @@ function ahead(a, secs) {
   return [a.lat + d * Math.cos(toRad(a.track)) / 69.05, a.lon + d * Math.sin(toRad(a.track)) / (69.17 * Math.cos(toRad(a.lat)))];
 }
 
+const skipLog = new Map(); // hex -> the last reason logged for it
 function updateTakeover() {
   if (!takeoverOn || !home) return;
   const now = Date.now();
   trackAnnounced(now);
+  // F12 > Console: why a plane inside the overhead circle got no alert
+  for (const p of current) {
+    if (p.dist == null || p.dist >= ALERT_MI || p.hex === toHex) { skipLog.delete(p.hex); continue; }
+    const why = p.alt === 'ground' ? 'it is on the ground' : announced.has(p.hex) ? 'it already had an alert' : toHex ? 'another close-up is open' : '';
+    if (!why) skipLog.delete(p.hex);
+    else if (skipLog.get(p.hex) !== why) { skipLog.set(p.hex, why); console.info(`[overhead] ${p.flight || p.reg || p.hex} is inside the circle (${p.dist.toFixed(1)} mi) with no alert: ${why}`); }
+  }
   // look up the route of planes about to pass overhead, so the voice can say where they're going
   for (const a of current) {
     if (!a.inside || announced.has(a.hex) || a.alt === 'ground' || a.dist == null || a.dist > 6) continue;
