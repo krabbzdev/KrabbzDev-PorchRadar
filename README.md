@@ -163,10 +163,9 @@ contacts these services directly from your computer:
 
 [MIT](LICENSE) © 2026 Charles Love (Krabbz9999)
 
-## About this copy (workspace)
+## At a glance
 
-- **What it does:** live dashboard of planes near your home, with a full-screen alert when one passes overhead (see above).
-- **Where it runs:** end users run the Windows installer or `.exe` from the releases page. This folder is the source copy kept in `/#AI-Base_KrabbzOnly/KrabbzDev-PorchRadar` on the AI Host (office network or VPN only). It is not deployed from here.
+- **What it does:** live dashboard of planes near your home, with a full-screen alert when one passes overhead.
+- **Where it runs:** on your own Windows PC, from the installer or `.exe` on the releases page.
 - **How to start from source:** install Node.js, then run `node server.js` and open `http://localhost:8090` (on Windows, `start.cmd` does both).
-- **Remote:** `origin` is `https://github.com/krabbzdev/KrabbzDev-PorchRadar.git` (KrabbzDev account), unchanged.
-- **Secrets:** none are in this repo. API keys entered in the app (FlightAware, OpenSky, CARTO) are stored per install in `settings.json`, never committed.
+- **Secrets:** none are in this repo. API keys entered in the app are stored per install in `settings.json`, never committed.
