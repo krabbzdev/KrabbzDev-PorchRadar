@@ -1,6 +1,7 @@
 // Checks the background overhead watch from end to end: a copy of the app in a temporary folder reads a pretend
 // receiver whose planes this script moves, and its answers are checked.
 //   - a plane entering the circle gives one Windows notification and one line in the log
+//   - a favorite or Watch list plane coming in range gives one, and only the overhead one when it is overhead
 //   - none with a dashboard in view, in quiet hours or with the setting off, but the pass is still logged
 //   - a broken entry, a connection dropped halfway and an answer that never ends don't stop the feed
 //   - settings.json isn't rewritten when nothing changed
@@ -23,7 +24,7 @@ const rx = http.createServer((q, r) => {
   await new Promise(r => rx.listen(0, '127.0.0.1', r));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-overhead-')), file = path.join(dir, 'settings.json');
   for (const f of ['server.js', 'index.html', 'version.json']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
-  fs.writeFileSync(file, JSON.stringify({ home: HOME, favorites: [], defaultFavs: ['N711MG', 'N29UB', 'N247WE', 'N628TS', 'N7478D', 'ADFDF8', 'ADFDF9'], localRx: `http://127.0.0.1:${rx.address().port}/data/aircraft.json`, mirror: { skyQuiet: 'false', skyAlertMi: '2' } }));
+  fs.writeFileSync(file, JSON.stringify({ home: HOME, favorites: [{ hex: 'fff001', reg: 'NFFF' }, { hex: 'fff002', reg: 'N2' }, { hex: 'fff009', reg: 'N9' }], defaultFavs: ['N711MG', 'N29UB', 'N247WE', 'N628TS', 'N7478D', 'ADFDF8', 'ADFDF9'], localRx: `http://127.0.0.1:${rx.address().port}/data/aircraft.json`, mirror: { skyQuiet: 'false', skyAlertMi: '2', skyWatch: '"blimp, wch77"' } }));
   const port = 8098, B = `http://127.0.0.1:${port}`;
   const app = cp.spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT: String(port), NO_BROWSER: '1' }, stdio: 'ignore' });
   const finish = () => { app.kill(); rx.close(); rx.closeAllConnections(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} process.exit(fails.length ? 1 : 0); }, 500); };
@@ -44,6 +45,18 @@ const rx = http.createServer((q, r) => {
     const p1 = await passed('aaa001');
     check(p1.length === 1 && Math.abs(p1[0].cd - 0.4) < 0.05 && p1[0].alt === 3300 && !(await alerts()).length, 'one log line with its closest point, and no second notification');
 
+    const ding = async (list, want, why) => {
+      planes = list; const a = await until(async () => { const x = await alerts(); return x.length && x; }, 20000) || [];
+      await sleep(7000); a.push(...await alerts());
+      check(a.length === 1 && want.test(a[0].title), why + ': ' + JSON.stringify(a.map(x => x.title + ' | ' + x.text)));
+    };
+    const quietly = async (list, why) => { planes = list; await sleep(8000); const a = await alerts(); check(!a.length, why + (a.length ? ': ' + JSON.stringify(a) : '')); };
+    const fav = [at('fff001', 'FAV1', 20, 9000)], both = [...fav, at('ddd001', 'WCH77', 15, 8000)];
+    await ding(fav, /Favorite in range: NFFF/, 'a favorite in range gives one notification');
+    await ding(both, /watch list: WCH77/, 'a Watch list plane gives one, and the favorite still there none');
+    planes = []; await sleep(5000); await quietly(both, 'the same planes back after a short gap give none');
+    await ding([at('fff002', 'FAV2', 1, 3000)], /Favorite overhead: NFFF/, 'a favorite that is overhead gives only the overhead notification');
+
     for (const m of ['cut', 'drip']) {
       mode = m; await sleep(5000); mode = 'ok';
       const alt = m === 'cut' ? 4100 : 4200; planes = [at('bbb00' + (m === 'cut' ? 1 : 2), 'TST' + alt, 9, alt)];
@@ -56,6 +69,8 @@ const rx = http.createServer((q, r) => {
       const logged = await until(async () => (await passed(hex)).length, 25000); await sleep(6000);
       check(logged && !(await alerts()).length, why + ': logged, no notification');
     };
+    const watching0 = setInterval(() => j('/api/speaker', { id: 'test', vis: true }).catch(() => {}), 1000); await sleep(1500);
+    await quietly([at('fff009', 'FAV9', 20, 9000)], 'a favorite in range with a dashboard in view gives none'); clearInterval(watching0);
     const watching = setInterval(() => j('/api/speaker', { id: 'test', vis: true }).catch(() => {}), 1000); await sleep(1500);
     await quiet('ccc001', 'with a dashboard in view'); clearInterval(watching);
     await j('/api/mirror', { skyQuiet: 'true', skyQuietFrom: '"00:00"', skyQuietTo: '"23:59"' }); await sleep(10000);

@@ -1367,7 +1367,7 @@
           </select></div>
         <div class="srow"><div class="sl"><b>Emergency bar distance</b><small>Planes squawking 7500, 7600 or 7700 within this distance show in the red bar at the top.</small></div>
           <div class="sval"><input type="range" id="emergNmIn" min="5" max="40" step="5" aria-label="Emergency bar distance in nautical miles" data-pref="Emergency bar distance" data-pref-group="Alerts and sound" data-pref-unit=" nm"><b id="emergNmVal"></b></div></div>
-        <label class="srow"><div class="sl"><b>Notify me when the dashboard is closed</b><small>A Windows notification for a plane overhead when no dashboard is in view on the PC running the app. Not during quiet hours.</small></div>
+        <label class="srow"><div class="sl"><b>Notify me when the dashboard is closed</b><small>A Windows notification for a plane overhead, and when a favorite or Watch list plane comes in range, while no dashboard is in view on the PC running the app. Not during quiet hours.</small></div>
           <input type="checkbox" id="bgAlertsIn"></label>
         <label class="srow"><div class="sl"><b>Quiet hours</b><small>No chime, voice or Windows notification between these times. The close-up and pop-ups still show.</small></div>
           <input type="checkbox" id="quietOn" data-pref="Quiet hours" data-pref-group="Alerts and sound"></label>
@@ -6685,7 +6685,7 @@ const TIPS = {
   '#trailMinsIn': 'How far back the Flight history lines go. The app remembers up to 3 hours, and starts counting again when it restarts.',
   '#toViewSel': 'What the overhead close-up opens with: the flat map from above, or the 3D view.',
   '#unitsSel': 'Speeds and distances in knots and nautical miles (as pilots use), mph and miles, or km/h and km. Altitudes are always in feet.',
-  '#bgAlertsIn': 'Show a Windows notification when a plane passes overhead and the dashboard is closed or out of sight. It needs Overhead Plane Alert to be on.',
+  '#bgAlertsIn': 'Show a Windows notification for planes overhead, favorites and Watch list planes while the dashboard is closed or out of sight. The overhead ones need Overhead Plane Alert to be on.',
   '#quietOn': 'Between these times the chime and the voice stay silent. The full-screen close-up and the pop-ups still show.',
   '#bigStats': 'Show the stats under the top bar as big cards with the detail line. Off: one slim strip of pills.',
   '#utcIn':'Show clock times in UTC (Zulu time), as pilots and flight plans use, instead of this device\'s own time.',

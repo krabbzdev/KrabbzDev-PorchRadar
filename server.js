@@ -884,7 +884,8 @@ async function refreshAircraft() {
   while (posLog.length && now - posLog[0][4] > POS_LOG_MS) posLog.shift();
   latest = { at: now, body: JSON.stringify(j) };
   logAircraft(j.aircraft, now);
-  watchOverhead(j.aircraft, now);
+  watchOverhead(j.aircraft, now); // first, so a favorite that is overhead gets one notification
+  watchHot(j.aircraft, now);
 }
 // The background feed and every open page share one refresh, instead of each starting its own
 let refreshRun = null;
@@ -930,6 +931,7 @@ async function areaAircraft(lat, lon, nm) {
 const PLANES_SEEN_FILE = path.join(APP_DIR, 'planes-last-seen.json');
 let planesSeen = {}; // hex -> { reg, flight, type, desc, lat, lon, alt, gs, track, seen }
 try { planesSeen = JSON.parse(fs.readFileSync(PLANES_SEEN_FILE, 'utf8')); } catch (e) {}
+let seenAtStart = { ...planesSeen }; // as it was before this start, for watchHot
 let planesSeenDirty = false;
 function rememberPlane(a, now) {
   if (a.lat == null || (a.seen_pos ?? 0) > 60 || !/^[0-9a-f]{6}$/i.test(a.hex || '')) return;
@@ -1154,9 +1156,9 @@ function quietNow(now) { // the page's isQuiet()
   const d = new Date(now), t = d.getHours() * 60 + d.getMinutes(), a = mins(pagePref('skyQuietFrom', '22:00')), b = mins(pagePref('skyQuietTo', '07:00'));
   return a === b ? false : a < b ? t >= a && t < b : t >= a || t < b;
 }
-function hiddenOnPage(a) { // planes switched off with the Personal / Commercial / Military buttons (never emergencies or favorites), and airport vehicles
+function hiddenOnPage(a) { // planes switched off with the Personal / Commercial / Military buttons (never emergencies, favorites or Watch list planes), and airport vehicles
   if (/^C[12]$/.test(a.category || '') && !pagePref('skyGround', true)) return true;
-  if (/^7[567]00$/.test(a.squawk || '') || (a.emergency && a.emergency !== 'none') || (settings.favorites || []).some(f => f.hex === a.hex)) return false;
+  if (/^7[567]00$/.test(a.squawk || '') || (a.emergency && a.emergency !== 'none') || hotOf(a)) return false;
   const kind = a.dbFlags & 1 || (a.pa?.[3] === 'Mil' && pagePref('skyPlaneAlert', true)) ? 'skyKindMilitary' : /^[A-Z]{3}\d/.test((a.flight || '').trim()) ? 'skyKindCommercial' : 'skyKindPersonal';
   return !pagePref(kind, true);
 }
@@ -1181,22 +1183,76 @@ function watchOverhead(list, now) {
     if (isNew) passStarted(p, a).catch(() => {});
   }
 }
-async function passStarted(p, a) {
-  // who flies it and where it's going, waiting at most 4 s so the notification still comes while the plane is up there
-  const known = lookup(String(a.hex).toLowerCase().replace('~', ''), p.f || '', p.r || '', '', '', p.t || '').then(L => {
+// ---------- favorites and Watch list planes in range, noticed the same way ----------
+// The page shows these as pop-ups; with no dashboard in view they become a Windows notification: one per plane per visit
+// (it has to be out of range for 30 minutes to count as a new one). One that is overhead gets the overhead notification only.
+const HELI_CODES = /^(R22|R44|R66|EC(20|25|30|35|45|55|75)|AS(32|50|55|65)|H(47|53|60|64|65|125|135|145|155|160|175)|B(06|05|212|222|230|407|412|427|429|430|505|525)|BK17|S(61|64|70|76|92)|A(109|119|129|139|149|169|189)|MD(52|60|90)|H500|UH1|UH60|CH47|AH64|EH10|NH90|MI(8|17|24|26)|KA(32|50|52)|G2CA|EN28|EN48|CABR|S300)$/; // the page's HELI_TYPES
+function hotOf(a) { // 'favorite', the Watch list words it matches (the page's watchOf), or null
+  const reg = (a.r || '').toUpperCase(), cs = (a.flight || '').trim();
+  if ((settings.favorites || []).some(f => f.hex === a.hex || (reg && (f.reg || '').toUpperCase() === reg))) return { favorite: true };
+  const terms = String(pagePref('skyWatch', 'SPAR24')).toLowerCase().split(/[,\n]+/).map(t => t.trim()).filter(Boolean);
+  if (!terms.length) return null;
+  const hay = [cs, a.r, a.t, a.desc, a.ownOp, operatorOf(cs)].filter(Boolean).join(' | ').toLowerCase();
+  const term = terms.find(t => t === 'military' ? a.dbFlags & 1 : t === 'helicopter' ? a.category === 'A7' || HELI_CODES.test(a.t || '') || /HELICOPTER|COPTER|ROTORCRAFT/i.test(a.desc || '') : hay.includes(t));
+  return term ? { term } : null;
+}
+const HOT_GAP_MS = 30 * 60000;
+let hotSeen = null; // hex -> when it was last in range; null until the first look
+function watchHot(list, now) {
+  const home = settings.home;
+  if (!home) return;
+  const first = !hotSeen;
+  if (first) { // after a restart (an update, say), planes that were in range just before it are not news
+    hotSeen = new Map();
+    for (const [hex, s] of Object.entries(seenAtStart)) if (now - s.seen < HOT_GAP_MS && distMi(home, [s.lat, s.lon]) <= PUBLIC_RADIUS_NM * 1.15078) hotSeen.set(hex, s.seen);
+    seenAtStart = {};
+  }
+  for (const [hex, t] of hotSeen) if (now - t > HOT_GAP_MS) hotSeen.delete(hex);
+  for (const a of list) {
+    if (a.lat == null || a.lon == null || (a.seen_pos ?? 0) > 60) continue;
+    const hot = hotOf(a);
+    if (!hot) continue;
+    const isNew = !hotSeen.has(a.hex);
+    hotSeen.set(a.hex, now);
+    if (isNew && (hot.favorite || !first)) hotArrived(a, hot).catch(() => {}); // Watch list planes already there at the first look are left alone, as on the page
+  }
+}
+async function hotArrived(a, hot) {
+  if (!mayNotify()) return;
+  const d = distMi(settings.home, [a.lat, a.lon]), y = a.lat - settings.home[0], x = (a.lon - settings.home[1]) * Math.cos(settings.home[0] * Math.PI / 180);
+  const p = { hex: a.hex, f: (a.flight || '').trim(), r: a.r, t: a.t, d: a.desc, o: a.ownOp, alt: typeof a.alt_baro === 'number' ? a.alt_baro : a.alt_geom ?? null, gs: a.gs ?? null, ground: a.alt_baro === 'ground' };
+  await flightDetails(p);
+  if (overNow.has(a.hex) && pagePref('skyTakeover', true)) return; // it is overhead: that notification says it all
+  const units = pageUnits(), far = units === 'pilot' ? +(d / 1.15078).toFixed(1) + ' nm' : units === 'metric' ? +(d * 1.609344).toFixed(1) + ' km' : +d.toFixed(1) + ' mi';
+  const dir = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((Math.atan2(x, y) * 180 / Math.PI + 360) / 45) % 8];
+  notify(`${hot.favorite ? '⭐ Favorite in range' : '👀 On your watch list'}: ${(hot.favorite && p.r) || p.f || p.r || p.hex.toUpperCase()}`, p, `${far} ${dir}`);
+}
+
+// who flies it and where it's going, waiting at most 4 s so the notification still comes while the plane is up there
+async function flightDetails(p) {
+  const known = lookup(String(p.hex).toLowerCase().replace('~', ''), p.f || '', p.r || '', '', '', p.t || '').then(L => {
     const ports = L.flight?.airports || [];
     if (L.flight?.airline) p.air = L.flight.airline;
     if (ports.length >= 2) { p.from = ports[0].label; p.to = ports[ports.length - 1].label; }
     if (!p.d && L.info) p.d = [L.info.manufacturer, L.info.type].filter(Boolean).join(' ');
-    passesDirty = true;
   }).catch(() => {});
   await Promise.race([known, new Promise(r => setTimeout(r, 4000))]);
-  if (settings.bgAlerts === false || !pagePref('skyTakeover', true) || quietNow(Date.now()) || Date.now() - dashSeen < 10000) return;
-  const units = pagePref('skyUnits', pagePref('skyNautical', true) ? 'pilot' : 'everyday'), title = s => String(s).toLowerCase().replace(/(^|[\s\-/(])([a-z])/g, (m, x, c) => x + c.toUpperCase());
-  const speed = p.gs == null ? '' : units === 'pilot' ? Math.round(p.gs) + ' kt' : units === 'metric' ? Math.round(p.gs * 1.852) + ' km/h' : Math.round(p.gs * 1.15078) + ' mph';
-  trayAlerts.push({ seq: ++alertSeq, at: Date.now(), title: `Overhead now: ${p.f || p.r || p.hex.toUpperCase()}`,
+}
+async function passStarted(p, a) {
+  const hot = hotOf(a);
+  await flightDetails(p);
+  passesDirty = true;
+  if (pagePref('skyTakeover', true)) notify(`${hot?.favorite ? '⭐ Favorite overhead' : hot ? '👀 Watch list plane overhead' : 'Overhead now'}: ${(hot?.favorite && p.r) || p.f || p.r || p.hex.toUpperCase()}`, p);
+}
+const mayNotify = () => settings.bgAlerts !== false && !quietNow(Date.now()) && Date.now() - dashSeen >= 10000;
+const pageUnits = () => pagePref('skyUnits', pagePref('skyNautical', true) ? 'pilot' : 'everyday');
+function notify(head, p, where = '') {
+  if (!mayNotify()) return;
+  const units = pageUnits(), title = s => String(s).toLowerCase().replace(/(^|[\s\-/(])([a-z])/g, (m, x, c) => x + c.toUpperCase());
+  const speed = p.gs == null || p.ground ? '' : units === 'pilot' ? Math.round(p.gs) + ' kt' : units === 'metric' ? Math.round(p.gs * 1.852) + ' km/h' : Math.round(p.gs * 1.15078) + ' mph';
+  trayAlerts.push({ seq: ++alertSeq, at: Date.now(), title: head,
     text: [p.air || (p.d ? '' : p.o && title(p.o)), p.d ? title(p.d) : p.t].filter(Boolean).join(' · ') + '\n'
-      + [p.alt != null ? p.alt.toLocaleString('en-US') + ' ft' : '', speed].filter(Boolean).join(' · ') + (p.from ? `\n${p.from} to ${p.to}` : '') });
+      + [where, p.ground ? 'on the ground' : p.alt != null ? p.alt.toLocaleString('en-US') + ' ft' : '', speed].filter(Boolean).join(' · ') + (p.from ? `\n${p.from} to ${p.to}` : '') });
   if (trayAlerts.length > 20) trayAlerts.shift();
 }
 // what the tray helper picks up (/api/alerts). alertSeq starts at the clock so it keeps counting up across restarts
@@ -2505,7 +2561,7 @@ let prefSeq = 0;
 const trayChanges = []; // { seq, at, key, value }: the last 100 changes picked in the tray
 const appPrefs = () => [
   { key: 'app:autoUpdate', label: 'Install updates automatically', group: 'App', type: 'bool', value: autoUpdate() },
-  { key: 'app:bgAlerts', label: 'Overhead notifications when the dashboard is closed', group: 'App', type: 'bool', value: settings.bgAlerts !== false },
+  { key: 'app:bgAlerts', label: 'Notifications when the dashboard is closed', group: 'App', type: 'bool', value: settings.bgAlerts !== false },
   { key: 'app:lanAccess', label: 'Network access (other devices can watch)', group: 'App', type: 'bool', value: !!settings.lanAccess },
 ];
 function setPref(key, value) {

@@ -69,7 +69,7 @@ function browser() {
   if (!fails.length) ok(routes.length + ' addresses answer, and other websites are refused');
 
   // the background overhead watch, against a pretend receiver (its own copy of the app, in a temporary folder)
-  try { cp.execFileSync(process.execPath, [path.join(__dirname, 'overhead.js')], { stdio: 'pipe', timeout: 120000 }); ok('overhead passes are noticed with no dashboard open, and the feed recovers from dropped connections'); }
+  try { cp.execFileSync(process.execPath, [path.join(__dirname, 'overhead.js')], { stdio: 'pipe', timeout: 300000 }); ok('overhead, favorite and Watch list planes are noticed with no dashboard open, and the feed recovers from dropped connections'); }
   catch (e) { bad('overhead watch:\n' + String(e.stdout || e.message)); }
 
   // 3. the page, in a real browser

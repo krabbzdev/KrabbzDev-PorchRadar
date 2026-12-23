@@ -29,7 +29,7 @@ Runs on any Windows PC from one `.exe` (installs without admin rights) and is op
 ## Capabilities and Constraints
 
 - Live map of aircraft (default 20 mile radius), airports, weather radar, FAA charts, TFRs, optional ships.
-- Background overhead watch: a Windows notification when no dashboard is in view, and a log of every overhead pass.
+- Background overhead watch: a Windows notification for planes overhead, favorites and Watch list planes when no dashboard is in view, and a log of every overhead pass.
 - Overhead Plane Alert, Flight Wall (full-screen split-flap board), favorites and Watch list with gold alerts, plane finder, tail-number panel, daily log.
 - Personal, non-commercial use; data sources carry their own terms.
 - Every input, select, textarea and button must have a tooltip or title (enforced by the page self-test in CI).

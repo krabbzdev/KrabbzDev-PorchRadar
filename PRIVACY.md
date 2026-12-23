@@ -19,7 +19,7 @@ To do its job, the app contacts these services directly from your computer. Each
 | adsb.fi | Your home's map coordinates; tail numbers you search for; your favorite planes' codes | Always, to find aircraft |
 | OpenSky Network | A box of map coordinates around your home, with your OpenSky API client | Only if you add an OpenSky client, and only while adsb.fi is failing |
 | OpenStreetMap Nominatim | An address you type into Settings | When you look up an address |
-| Planespotters.net, Airport-Data.com, adsbdb, adsb.lol, Wikipedia | Aircraft identifiers, callsigns and registrations | To look up photos, owners and routes (for planes passing overhead, also while the dashboard is closed) |
+| Planespotters.net, Airport-Data.com, adsbdb, adsb.lol, Wikipedia | Aircraft identifiers, callsigns and registrations | To look up photos, owners and routes (for planes overhead, favorites and Watch list planes, also while the dashboard is closed) |
 | Esri | The map area you are looking at | Always, for map tiles |
 | OpenStreetMap, OpenFreeMap, NASA GIBS | The map area you are looking at | Only if you pick one of those map styles. OpenFreeMap also draws the ground in the close-up's 3D view |
 | cdnjs, jsDelivr | Nothing about you; the MapLibre GL map library is downloaded | Only the first time you pick an OpenFreeMap style or open the 3D view |
