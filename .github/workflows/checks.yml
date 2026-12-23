@@ -1,0 +1,31 @@
+# Runs the release checks on Windows for every change on main, without publishing anything, so a problem shows up
+# before the version is bumped (release.yml builds and publishes only when version.json changes).
+name: Checks
+
+on:
+  push:
+    branches: [main]
+    paths: ['server.js', 'index.html', 'tray/**', 'test/**', '.github/workflows/checks.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: App and page
+        run: node test/smoke.js
+      - name: Tray helper
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -nologo -target:winexe -optimize+ -win32icon:installer\icon.ico -r:System.Web.Extensions.dll -out:build\Tray.exe tray\Tray.cs
+          if ($LASTEXITCODE) { throw 'Tray helper failed to compile' }
+          node test/tray.js build\Tray.exe
+          if ($LASTEXITCODE) { throw 'Tray helper check failed' }

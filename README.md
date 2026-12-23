@@ -58,6 +58,10 @@ bottom-right corner.
 - **Overhead Plane Alert**: inside the overhead circle (1 mile to start, adjustable), a full-screen close-up with the flight path,
   predicted closest approach, where it's from and going, plus a chime and an upbeat spoken alert with the plane type, speed,
   altitude and destination. You can rewrite what it says in Settings → Alerts (🔔 Sound toggle)
+- **Alerts with the dashboard closed**: while the app runs in the tray, a plane overhead gives a Windows notification with
+  who it is, how high and where it's going (click it to open the dashboard). Not during quiet hours; switch it off in Settings → Alerts
+- **Overhead log**: Today's log → Overhead lists every plane that passed inside your overhead circle in the last 24 hours, also
+  while the dashboard was closed (kept 30 days in `overhead-log.json` next to the app)
 - **Airport and helipad details**: click any airport, heliport or seaplane base for its runways or helipads, radio
   frequencies, current weather, planes arriving and leaving right now, a Wikipedia summary and handy links
 - **Planned route**: click a plane to draw its route on the map, from its departure airport to its destination
@@ -151,7 +155,7 @@ contacts these services directly from your computer:
 - **adsb.fi**: your home's map coordinates, to ask which aircraft are nearby; tail numbers you search for, and your favorite planes' codes, to find them
 - **OpenSky Network** (only if you add your own OpenSky API client in Settings, and only while adsb.fi is failing): a box of map coordinates around your home, to ask which aircraft are nearby
 - **OpenStreetMap Nominatim**: an address you type into Settings, to find its coordinates
-- **Planespotters.net, Airport-Data.com, adsbdb, adsb.lol, Wikipedia**: aircraft identifiers, callsigns and registrations, to look up photos, owners and routes
+- **Planespotters.net, Airport-Data.com, adsbdb, adsb.lol, Wikipedia**: aircraft identifiers, callsigns and registrations, to look up photos, owners and routes (for planes passing overhead, also while the dashboard is closed)
 - **FlightAware**: the feeder username in Settings, to show its public stats page
 - **GitHub**: to check for and download updates, and the plane-alert list of interesting planes (once a day; nothing about you is sent)
 - **aviationweather.gov**: the area the map is showing (for the airport weather dots), and an airport's code or position when you click it
@@ -167,5 +171,5 @@ contacts these services directly from your computer:
 
 - **What it does:** live dashboard of planes near your home, with a full-screen alert when one passes overhead.
 - **Where it runs:** on your own Windows PC, from the installer or `.exe` on the releases page.
-- **How to start from source:** install Node.js, then run `node server.js` and open `http://localhost:8090` (on Windows, `start.cmd` does both).
+- **How to start from source:** install Node.js, then run `node server.js` and open `http://localhost:8090` (on Windows, `start.cmd` does both). `node test/smoke.js` runs the checks.
 - **Secrets:** none are in this repo. API keys entered in the app are stored per install in `settings.json`, never committed.

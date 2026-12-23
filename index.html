@@ -165,6 +165,7 @@
   .lb:last-child { border-bottom: 0; }
   .lb.live { cursor: pointer; }
   .lb.live:hover { background: var(--panel-2); }
+  .lb.at { grid-template-columns: auto 1fr auto; }
   .lb .rk { font: 600 12px var(--mono); color: var(--muted); text-align: right; }
   .lb .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lb .nm b { font-family: var(--mono); font-weight: 600; }
@@ -1263,7 +1264,7 @@
       <svg id="tdHours" viewBox="0 0 240 50" preserveAspectRatio="none"></svg>
       <div class="td-axis"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span></div>
       <div class="tabs" id="tdTabs">
-        <button data-tab="closest" class="on">Closest</button><button data-tab="lowest">Lowest</button><button data-tab="fastest">Fastest</button><button data-tab="highest">Highest</button><button data-tab="airlines">Airlines</button><button data-tab="types">Types</button><button data-tab="special">Special</button><button data-tab="records" title="Your all-time bests, and aircraft types seen here for the first time today">Records</button>
+        <button data-tab="overhead" class="on" title="Every plane that passed inside your overhead circle in the last 24 hours, also while the dashboard was closed">Overhead</button><button data-tab="closest">Closest</button><button data-tab="lowest">Lowest</button><button data-tab="fastest">Fastest</button><button data-tab="highest">Highest</button><button data-tab="airlines">Airlines</button><button data-tab="types">Types</button><button data-tab="special">Special</button><button data-tab="records" title="Your all-time bests, and aircraft types seen here for the first time today">Records</button>
       </div>
       <div id="tdList"></div>
       <div class="td-tools"><button type="button" id="tdCard" title="Save today as a picture you can share">📸 Summary card</button><a href="/api/log.csv" download title="Download today's log as a spreadsheet file">⬇ Spreadsheet (CSV)</a></div>
@@ -1366,7 +1367,9 @@
           </select></div>
         <div class="srow"><div class="sl"><b>Emergency bar distance</b><small>Planes squawking 7500, 7600 or 7700 within this distance show in the red bar at the top.</small></div>
           <div class="sval"><input type="range" id="emergNmIn" min="5" max="40" step="5" aria-label="Emergency bar distance in nautical miles" data-pref="Emergency bar distance" data-pref-group="Alerts and sound" data-pref-unit=" nm"><b id="emergNmVal"></b></div></div>
-        <label class="srow"><div class="sl"><b>Quiet hours</b><small>No chime or voice between these times. The close-up and pop-ups still show.</small></div>
+        <label class="srow"><div class="sl"><b>Notify me when the dashboard is closed</b><small>A Windows notification for a plane overhead when no dashboard is in view on the PC running the app. Not during quiet hours.</small></div>
+          <input type="checkbox" id="bgAlertsIn"></label>
+        <label class="srow"><div class="sl"><b>Quiet hours</b><small>No chime, voice or Windows notification between these times. The close-up and pop-ups still show.</small></div>
           <input type="checkbox" id="quietOn" data-pref="Quiet hours" data-pref-group="Alerts and sound"></label>
         <div class="srow sub"><div class="sl"><small>From</small></div><div class="row" style="align-items:center;gap:10px"><input type="time" id="quietFrom" aria-label="Quiet hours start" title="When the quiet hours start" style="width:auto;margin:0"><span>to</span><input type="time" id="quietTo" aria-label="Quiet hours end" title="When the quiet hours end. An end earlier than the start means the next morning." style="width:auto;margin:0"><b id="quietNow" style="font-size:12px;color:var(--muted)"></b></div></div>
       </div>
@@ -1382,6 +1385,10 @@
         <label class="lbl" for="voicePick">Voice</label>
         <select id="voicePick" data-pref="Voice" data-pref-group="Alerts and sound" style="width:100%"></select>
         <label class="chk" style="margin:6px 0 10px"><input type="checkbox" id="voiceUpbeat" data-pref="Upbeat voice" data-pref-group="Alerts and sound"> Upbeat: a little higher and faster, TikTok style</label>
+        <label class="lbl" for="kokoroOn">Kokoro runs on</label>
+        <select id="kokoroOn" style="width:100%;margin-bottom:10px" title="If a Kokoro voice sounds muffled or like static, choose Processor. It takes longer to make each sentence, so the app prepares it while the plane is on its way.">
+          <option value="auto">Automatic</option><option value="gpu">Graphics card (fast)</option><option value="cpu">Processor (choose this if it sounds like static)</option>
+        </select>
         <label class="lbl" for="sayIn">What it says</label>
         <textarea id="sayIn" rows="2" spellcheck="false" style="width:100%;resize:vertical;font:inherit"></textarea>
         <p class="hint" style="margin:6px 0">Click to add: <span id="sayTags"></span></p>
@@ -1709,7 +1716,7 @@ try {
     mirrorOn = true;
     const m = JSON.parse(x.responseText);
     for (const k in m) localStorage.setItem(k, m[k]);
-    for (const k of Object.keys(localStorage)) if (k.startsWith('sky') && !(k in m)) mirrorQueue[k] = localStorage.getItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith('sky') && k !== 'skyAnnounced' && k !== 'skyTraySync' && !(k in m)) mirrorQueue[k] = localStorage.getItem(k);
   }
 } catch (e) {}
 function mirrorFlush() {
@@ -1722,7 +1729,7 @@ function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.p
 function save(k, v) {
   const s = JSON.stringify(v);
   try { localStorage.setItem(k, s); } catch (e) {}
-  if (mirrorOn) { mirrorQueue[k] = s; clearTimeout(mirrorTimer); mirrorTimer = setTimeout(mirrorFlush, 600); }
+  if (mirrorOn && k !== 'skyAnnounced' && k !== 'skyTraySync') { mirrorQueue[k] = s; clearTimeout(mirrorTimer); mirrorTimer = setTimeout(mirrorFlush, 600); }
 }
 // Map layers: whatever you pick in 🗺 Map Options sticks. (They used to be switched off once here; that reset is gone so the starting choices below apply.)
 save('skyLayersOff1', true);
@@ -3047,7 +3054,7 @@ function update(list) {
   const seen = new Set();
   const rows = [];
   for (const raw of list) {
-    if (raw.lat == null || raw.lon == null) continue;
+    if (raw.lat == null || raw.lon == null || typeof raw.hex !== 'string') continue;
     const a = normalize(raw);
     if (a.seenPos > 60) continue;
     if (!showGround && /^C[12]$/.test(a.category)) continue; // emitter category C1/C2: airport emergency and service vehicles
@@ -3439,7 +3446,10 @@ function loadKokoro() {
   if (!kokoro) kokoro = (async () => {
     const { KokoroTTS } = await import(KOKORO_JS);
     const progress_callback = p => { if (p.status === 'progress' && /onnx/.test(p.file || '')) voiceStatus('⬇ Downloading the Kokoro voice (one time only)…' + pct(p.loaded, p.total)); };
-    if (navigator.gpu) {
+    // AMD graphics cards can turn this voice into muffled static (a fault in the browser's graphics-card speech engine), so
+    // Automatic uses the processor there. Settings > Alerts > Kokoro runs on overrides it.
+    const where = load('skyKokoroOn', 'auto'), amd = where === 'auto' && navigator.gpu && /amd|ati\b/i.test(await navigator.gpu.requestAdapter().then(a => (a?.info?.vendor || '') + ' ' + (a?.info?.description || ''), () => ''));
+    if (navigator.gpu && where !== 'cpu' && !amd) {
       // graphics card: full-precision model (the smaller ones make silent or slow audio on WebGPU)
       try { return await KokoroTTS.from_pretrained(KOKORO_MODEL, { dtype: 'fp32', device: 'webgpu', progress_callback }); }
       catch (e) { console.log('Kokoro on the graphics card failed, using the processor: ' + e.message); }
@@ -3455,6 +3465,8 @@ function kokoroMake(voice, text) {
   kokoroChain = run.catch(() => {});
   return run;
 }
+$('kokoroOn').value = load('skyKokoroOn', 'auto');
+$('kokoroOn').addEventListener('change', e => { save('skyKokoroOn', e.target.value); kokoro = null; prepared.clear(); for (const [id] of KOKORO_VOICES) failedVoices.delete('kokoro:' + id); fillVoicePick(); if (kokoroVoice()) $('voiceTest').click(); });
 var speechAudio = null; // var: stopSpeech, above, uses it
 function playBlob(blob) {
   stopSpeech();
@@ -3952,8 +3964,8 @@ function drawTakeover(a) {
   }
   const c = cpa(a);
   $('toStatus').innerHTML = !c ? `Overhead<small>${distTxt(a.dist, 2)} from home</small>` : c.passed
-    ? `Moving away<small>closest ${a.dist.toFixed(2)} mi · just now</small>`
-    : `Closest in ${Math.round(c.secs)} s<small>${c.dist.toFixed(2)} mi from home</small>`;
+    ? `Moving away<small>closest ${distTxt(a.dist, 2)} · just now</small>`
+    : `Closest in ${Math.round(c.secs)} s<small>${distTxt(c.dist, 2)} from home</small>`;
   const pathHtml = wallPath(a);
   if ($('toPath').dataset.h !== pathHtml) { $('toPath').innerHTML = pathHtml; $('toPath').dataset.h = pathHtml; }
 
@@ -4727,7 +4739,7 @@ async function poll() {
     let list;
     if (DEMO) list = demoTick();
     else {
-      const r = await fetch('/api/aircraft', { cache: 'no-store' });
+      const r = await fetch('/api/aircraft', { cache: 'no-store', signal: AbortSignal.timeout(45000) }); // never wait forever: one stuck answer must not freeze the map
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || r.status);
       list = j.aircraft || [];
@@ -4749,6 +4761,17 @@ async function poll() {
   }
 }
 
+// A timer that keeps its pace when the page is in the background: browsers slow a hidden page's own timers down to once a
+// minute, long enough for a plane to cross the whole overhead circle unnoticed, so the waiting is done in a small worker.
+const bgWait = (() => {
+  const waiting = new Map(); let n = 0, w = null;
+  try {
+    w = new Worker(URL.createObjectURL(new Blob(['onmessage = e => setTimeout(() => postMessage(e.data[0]), e.data[1])'], { type: 'text/javascript' })));
+    w.onmessage = e => { const f = waiting.get(e.data); waiting.delete(e.data); if (f) f(); };
+    w.onerror = () => { w = null; for (const f of waiting.values()) f(); waiting.clear(); };
+  } catch (e) { w = null; }
+  return (fn, ms) => { if (!w) return setTimeout(fn, ms); waiting.set(++n, fn); w.postMessage([n, ms]); };
+})();
 async function init() {
   if (!DEMO) {
     await loadCfg();
@@ -4763,7 +4786,7 @@ async function init() {
   if (!home && !DEMO) openHome(true, true); // first run ever: ask for the home address
   // every second when your own receiver is set (it updates that often), else every 2 seconds
   // Settings > Look > Plane movement sets the pace; the overhead close-up always updates as fast as it can (every second)
-  (async function loop() { await poll(); setTimeout(loop, toHex ? 1000 : refreshSecs * 1000); })();
+  (async function loop() { await poll(); bgWait(loop, toHex ? 1000 : refreshSecs * 1000); })();
   pollFa(); setInterval(pollFa, 10 * 60000);
   pollLog(); setInterval(pollLog, 30000);
   checkVersion(); setInterval(checkVersion, 60000);
@@ -4838,7 +4861,7 @@ const AIRLINES = {
   LXJ: 'Flexjet', JTL: 'Jet Linx', XOJ: 'XO', VJT: 'VistaJet', GAJ: 'Wheels Up', FLE: 'Flair', CXK: 'Corporate Air (training)',
   AWI: 'Air Wisconsin', GJS: 'GoJet', QXE: 'Horizon', CPZ: 'Compass', BPX: 'Pilot training', KAP: 'Cape Air', SIL: 'Silver Airways',
 };
-let logData = null, logTab = load('skyLogTab', 'closest');
+let logData = null, logTab = load('skyLogTab', 'overhead');
 $('today').open = load('skyTodayOpen', false);
 $('today').addEventListener('toggle', () => save('skyTodayOpen', $('today').open));
 const hourName = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
@@ -4886,6 +4909,8 @@ function renderLog() {
   const countRow = (i, label, count, maxC) => `<div class="lb"><span class="rk">${i + 1}</span><div class="nm">${label}<div class="bar" style="width:${count / maxC * 100}%"></div></div><div class="val">${count}</div></div>`;
   let html = '';
   switch (logTab) {
+    case 'overhead': html = (L.passes || []).map(p => `<div class="lb at ${tracks.has(p.hex) ? 'live' : ''}" data-hex="${esc(p.hex)}"><span class="rk">${esc(timeOf(p.at))}</span><div class="nm"><b>${esc(p.f || p.r || p.hex.toUpperCase())}</b> <small>${esc(p.d ? nice(p.d) : p.t || '')}${p.from && p.to ? ` · ${esc(city(p.from))} to ${esc(city(p.to))}` : p.air ? ' · ' + esc(p.air) : ''}</small></div><div class="val">${distTxt(p.cd, 1)}<small>${p.alt != null ? fmtAlt(p.alt) : ''}</small></div></div>`).join('')
+      || '<div class="lb-empty">Nothing has passed inside your overhead circle in the last 24 hours. The app keeps count while this page is closed, too.</div>'; break;
     case 'closest': html = L.closest.map((p, i) => row(i, p, distTxt(p.value, 2), `${fmtAlt(p.alt)} · ${timeOf(p.at)}`)).join(''); break;
     case 'lowest': html = L.lowest.map((p, i) => row(i, p, p.value.toLocaleString() + ' ft', `within 2 mi · ${timeOf(p.at)}`)).join(''); break;
     case 'fastest': html = L.fastest.map((p, i) => row(i, p, speedTxt(p.value), speedOther(p.value))).join(''); break;
@@ -5079,6 +5104,7 @@ async function openHome(focusHome, firstRun) {
   $('aishubIn').value = cfg.aishubUser || '';
   $('aishubMsg').textContent = !cfg.aishubUser ? '' : shipData.aishub?.ok ? `✅ Connected: ${shipData.aishub.ships} ship${shipData.aishub.ships === 1 ? '' : 's'} near home.` : shipData.aishub?.error ? '⚠ ' + shipData.aishub.error : 'Saved. Ships arrive within a minute.';
   $('lanIn').checked = !!cfg.lanAccess;
+  $('bgAlertsIn').checked = cfg.bgAlerts !== false; $('bgAlertsIn').disabled = cfg.thisPc === false;
   // every address the dashboard is (or would be) served at
   const net = cfg.networkUrls || [];
   $('lanUrls').hidden = !cfg.localUrl;
@@ -5102,6 +5128,7 @@ async function openHome(focusHome, firstRun) {
   if (!$('homeDlg').open) $('homeDlg').showModal();
   if (focusHome || firstRun) $('homeAddr').focus();
 }
+$('bgAlertsIn').addEventListener('change', e => { if (!DEMO) saveCfg({ bgAlerts: e.target.checked }); }); // saved right away, like the other alert choices
 $('homeBtn').onclick = () => openHome(false);
 $('cancelHome').onclick = $('setX').onclick = () => $('homeDlg').close();
 let aisClear = false; // 'Remove' clicked: delete the key on Save
@@ -6658,6 +6685,7 @@ const TIPS = {
   '#trailMinsIn': 'How far back the Flight history lines go. The app remembers up to 3 hours, and starts counting again when it restarts.',
   '#toViewSel': 'What the overhead close-up opens with: the flat map from above, or the 3D view.',
   '#unitsSel': 'Speeds and distances in knots and nautical miles (as pilots use), mph and miles, or km/h and km. Altitudes are always in feet.',
+  '#bgAlertsIn': 'Show a Windows notification when a plane passes overhead and the dashboard is closed or out of sight. It needs Overhead Plane Alert to be on.',
   '#quietOn': 'Between these times the chime and the voice stay silent. The full-screen close-up and the pop-ups still show.',
   '#bigStats': 'Show the stats under the top bar as big cards with the detail line. Off: one slim strip of pills.',
   '#utcIn':'Show clock times in UTC (Zulu time), as pilots and flight plans use, instead of this device\'s own time.',
@@ -6722,7 +6750,7 @@ if (matchMedia('(hover: none)').matches) {
     const tip = l.title || l.querySelector('[title]')?.title;
     if (!tip) continue;
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'tip-q'; b.textContent = '?'; b.dataset.tip = tip; b.setAttribute('aria-label', 'What is this?');
+    b.type = 'button'; b.className = 'tip-q'; b.textContent = '?'; b.dataset.tip = tip; b.title = 'What is this?'; b.setAttribute('aria-label', 'What is this?');
     l.appendChild(b);
   }
   document.addEventListener('click', e => {

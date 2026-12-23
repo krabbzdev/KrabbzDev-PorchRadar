@@ -66,6 +66,12 @@ static class Tray
             Visible = true,
         };
         icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Open(); };
+        icon.BalloonTipClicked += (s, e) => { if (planeTip) Open(); }; // a plane notification opens the dashboard
+
+        ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        var alerts = new System.Windows.Forms.Timer { Interval = 2000 };
+        alerts.Tick += (s, e) => CheckAlerts();
+        alerts.Start();
 
         var watch = new System.Windows.Forms.Timer { Interval = 2000 };
         watch.Tick += (s, e) => { if (HasExited(app)) Exit(); };
@@ -73,6 +79,38 @@ static class Tray
 
         Application.Run();
     }
+
+    // A plane overhead while no dashboard is in view: the app lists it at /api/alerts, and it shows here as a Windows
+    // notification. The first call only learns where the list stands, so nothing old is shown.
+    static SynchronizationContext ui;
+    static string alertSeq = "0";
+    static int asking; // 1 while a call is on its way
+    static bool planeTip; // the notification showing is about a plane (not about updates)
+    static void CheckAlerts()
+    {
+        if (Interlocked.Exchange(ref asking, 1) == 1) return;
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                using (var web = new WebClient { Encoding = System.Text.Encoding.UTF8 })
+                {
+                    var r = (System.Collections.Generic.Dictionary<string, object>)new System.Web.Script.Serialization.JavaScriptSerializer()
+                        .DeserializeObject(web.DownloadString(api + "api/alerts?since=" + alertSeq));
+                    alertSeq = Convert.ToString(r["seq"], System.Globalization.CultureInfo.InvariantCulture);
+                    foreach (object o in (object[])r["alerts"])
+                    {
+                        var a = (System.Collections.Generic.Dictionary<string, object>)o;
+                        string title = Limit(Convert.ToString(a["title"]), 63), text = Limit(Convert.ToString(a["text"]), 255); // Windows' limits
+                        ui.Post(x => { planeTip = true; icon.ShowBalloonTip(10000, title, text == "" ? " " : text, ToolTipIcon.None); }, null);
+                    }
+                }
+            }
+            catch { } // the app is busy or restarting: ask again in 2 s
+            finally { Interlocked.Exchange(ref asking, 0); }
+        });
+    }
+    static string Limit(string s, int max) { return s.Length > max ? s.Substring(0, max - 1) + "…" : s; }
 
     static bool HasExited(Process p)
     {
@@ -101,7 +139,7 @@ static class Tray
     static void CheckForUpdates()
     {
         var ui = SynchronizationContext.Current;
-        Action<string, ToolTipIcon> tell = (msg, kind) => ui.Post(_ => icon.ShowBalloonTip(5000, "Porch Radar updates", msg, kind), null);
+        Action<string, ToolTipIcon> tell = (msg, kind) => ui.Post(_ => { planeTip = false; icon.ShowBalloonTip(5000, "Porch Radar updates", msg, kind); }, null);
         tell("Checking for updates…", ToolTipIcon.Info);
         ThreadPool.QueueUserWorkItem(_ =>
         {
@@ -399,7 +437,7 @@ static class TraySettings
                 prefs = (object[])((System.Collections.Generic.Dictionary<string, object>)Json.DeserializeObject(web.DownloadString(api + "api/prefs")))["prefs"];
         }
         catch { root.DropDownItems.Add(new ToolStripMenuItem("Couldn't reach the app") { Enabled = false }); return; }
-        if (prefs.Length <= 3) root.DropDownItems.Add(new ToolStripMenuItem("Open the dashboard once to list all its settings") { Enabled = false });
+        if (prefs.Length <= 4) root.DropDownItems.Add(new ToolStripMenuItem("Open the dashboard once to list all its settings") { Enabled = false });
 
         var groups = new System.Collections.Generic.Dictionary<string, ToolStripMenuItem>();
         foreach (System.Collections.Generic.Dictionary<string, object> p in prefs)

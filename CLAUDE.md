@@ -9,7 +9,8 @@ A live dashboard of the planes flying over your house, shipped as a Windows app.
 
 ## Run and check
 - `node server.js`, then open `http://localhost:8090`.
-- `node test/smoke.js` before pushing a code change. Its browser checks look for Edge or Chrome on Windows.
+- `node test/smoke.js` before pushing a code change. Its browser checks look for Edge or Chrome on Windows; elsewhere set `BROWSER_EXE` to a Chromium.
+- `test/overhead.js` (run by the smoke test) flies pretend planes over a pretend receiver. `checks.yml` runs everything on Windows after each push to main, without releasing.
 - Every input, select, textarea and button needs a tooltip or title, or the release checks fail.
 
 ## Git and releases

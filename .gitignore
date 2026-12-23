@@ -28,3 +28,6 @@ app.log
 app.old.log
 node_modules/
 records.json
+overhead-log.json
+*.json.tmp
+plane-alert-db.csv

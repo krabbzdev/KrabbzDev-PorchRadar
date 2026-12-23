@@ -16,7 +16,7 @@ Home plane-spotters: hobbyists and curious neighbours who install Porch Radar on
 
 ## Product Purpose
 
-A live dashboard of the planes flying over your house. It shows a map of everything nearby and takes over the screen with a close-up and a spoken alert when a plane passes right overhead. Success is the owner noticing the planes they care about, without having to go looking.
+A live dashboard of the planes flying over your house. It shows a map of everything nearby and takes over the screen with a close-up and a spoken alert when a plane passes right overhead. Success is the owner noticing the planes they care about, without having to go looking. That has to hold with the dashboard closed too: the app in the tray does the watching, and the dashboard is where you look closer.
 
 ## Positioning
 
@@ -29,6 +29,7 @@ Runs on any Windows PC from one `.exe` (installs without admin rights) and is op
 ## Capabilities and Constraints
 
 - Live map of aircraft (default 20 mile radius), airports, weather radar, FAA charts, TFRs, optional ships.
+- Background overhead watch: a Windows notification when no dashboard is in view, and a log of every overhead pass.
 - Overhead Plane Alert, Flight Wall (full-screen split-flap board), favorites and Watch list with gold alerts, plane finder, tail-number panel, daily log.
 - Personal, non-commercial use; data sources carry their own terms.
 - Every input, select, textarea and button must have a tooltip or title (enforced by the page self-test in CI).

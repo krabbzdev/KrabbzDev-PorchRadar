@@ -63,25 +63,50 @@ let speaker = null; // { id, at, score }: the dashboard page that makes the soun
 const posLog = [], POS_LOG_MS = 3 * 3600e3; // [hex, lat, lon, alt, time, label] of every plane for the last 3 hours: map trails and replay
 const trackHist = new Map();   // hex -> [[lat, lon, alt, time, speed], ...] while the aircraft is in range: a point every 5 seconds
 
-function get(url, timeoutMs = 6000) {
+// Always finishes, one way or the other: a connection dropped halfway, an answer that only trickles in and a redirect that
+// goes in circles all count as failures. (A request that never finished used to stop the background feed until a restart.)
+function get(url, timeoutMs = 6000, hops = 0) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith('https') ? https : http;
     // Planespotters requires a contact URL or email in the User-Agent: the user's own contact (Settings),
     // else their FlightAware page. Without one, photos fall back to stock model photos.
     const contact = process.env.CONTACT || contactSetting() || (faUser() ? 'https://www.flightaware.com/adsb/stats/user/' + faUser() : '');
     const ua = `KrabbzDevPorchRadar/1.0 (${contact ? '+' + contact : 'home dashboard'})`;
-    const req = lib.get(url, { headers: { 'User-Agent': ua }, timeout: timeoutMs }, res => {
+    let req;
+    const fail = e => { clearTimeout(limit); reject(e); if (req) req.destroy(); };
+    // timeoutMs is how long it may stay silent; this is the limit for the whole answer (30 minutes for the big downloads)
+    const limit = setTimeout(() => fail(new Error('timeout')), timeoutMs >= 30000 ? 30 * 60000 : timeoutMs * 3);
+    req = lib.get(url, { headers: { 'User-Agent': ua }, timeout: timeoutMs }, res => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        res.resume();
-        return resolve(get(new URL(res.headers.location, url).toString(), timeoutMs));
+        res.resume(); clearTimeout(limit);
+        if (hops >= 5) return reject(new Error('too many redirects'));
+        return resolve(get(new URL(res.headers.location, url).toString(), timeoutMs, hops + 1));
       }
       const chunks = [];
       res.on('data', c => chunks.push(c));
-      res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks) }));
+      res.on('end', () => { clearTimeout(limit); resolve({ status: res.statusCode, body: Buffer.concat(chunks) }); });
+      res.on('error', fail);
+      res.on('close', () => { if (!res.complete) fail(new Error('connection dropped')); });
     });
-    req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.on('error', reject);
+    req.on('timeout', () => fail(new Error('timeout')));
+    req.on('error', fail);
   });
+}
+// Saves a file whole or not at all: written beside the old one, then swapped in, so a power cut or crash mid-save can't
+// leave half a file. If something holds the old file for a moment (an antivirus scan), it is written directly instead.
+function writeSafe(file, text) {
+  const tmp = file + '.tmp';
+  try {
+    const fd = fs.openSync(tmp, 'w');
+    try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, file);
+  } catch (e) { fs.writeFileSync(file, text); }
+}
+let settingsSaved = ''; // what settings.json holds now, so saving the same thing again doesn't touch the disk
+function saveSettings() {
+  const text = JSON.stringify(settings, null, 1);
+  if (text === settingsSaved) return;
+  writeSafe(SETTINGS_FILE, text); settingsSaved = text;
 }
 
 // Airport-Data.com's public photo API: a real photo of this plane, with its photographer and a link back,
@@ -444,7 +469,7 @@ async function aeroFlight(ident) {
   if (r.status === 401 || r.status === 403) return { error: 'FlightAware did not accept the key' };
   if (!r.ok) return { error: 'FlightAware answered ' + r.status };
   use.n++; // only answered requests are billed, so only they count toward the monthly limit
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+  saveSettings();
   const list = (await r.json()).flights || [];
   const f = list.find(x => x.actual_off && !x.actual_on) || list.find(x => !x.actual_on && !x.cancelled) || list[0];
   let v = { none: true };
@@ -588,6 +613,7 @@ async function openskyAircraft(c) {
   osLast = { at: now, json };
   return json;
 }
+const planesIn = list => (Array.isArray(list) ? list : []).filter(a => a && typeof a.hex === 'string'); // one broken entry must not stop the rest
 const FEED_MS = 2000; // how often the home feed asks adsb.fi for new positions
 
 // ---------- your own receiver (PiAware, dump1090, readsb, tar1090) on the home network: optional, Settings > Feeder ----------
@@ -709,8 +735,8 @@ async function localAircraft() {
       const j = JSON.parse(r.body);
       if (!Array.isArray(j.aircraft)) continue;
       rxUrl = u; rxMisses = 0;
-      rxStatus = { ok: true, auto: !settings.localRx, at: Date.now(), url: u, heard: j.aircraft.filter(a => a.lat != null && (a.seen_pos ?? 99) < 60).length };
-      return j.aircraft;
+      rxStatus = { ok: true, auto: !settings.localRx, at: Date.now(), url: u, heard: planesIn(j.aircraft).filter(a => a.lat != null && (a.seen_pos ?? 99) < 60).length };
+      return planesIn(j.aircraft);
     } catch (e) {}
   }
   rxUrl = null; // look in all the usual places again next time
@@ -755,7 +781,7 @@ async function fetchAircraft() {
       if (r.status === 429) throw new Error('Public data rate limit hit - retrying shortly');
       if (r.status !== 200) throw new Error(`Public data unavailable (HTTP ${r.status})`);
       const j = JSON.parse(r.body);
-      json = { now: j.now, aircraft: j.aircraft || j.ac || [] };
+      json = { now: j.now, aircraft: planesIn(j.aircraft || j.ac) };
     } catch (e) {
       // backup 1: adsb.lol, open data in the same format, no account needed (credited on the page as the source)
       try {
@@ -763,7 +789,7 @@ async function fetchAircraft() {
         if (r.status !== 200) throw new Error('HTTP ' + r.status);
         const j = JSON.parse(r.body);
         if (!Array.isArray(j.ac)) throw new Error('no aircraft list');
-        json = { now: j.now, aircraft: j.ac, attribution: { name: 'adsb.lol', link: 'https://adsb.lol' } };
+        json = { now: j.now, aircraft: planesIn(j.ac), attribution: { name: 'adsb.lol', link: 'https://adsb.lol' } };
       } catch (e1) {
         // backup 2: OpenSky, only when the owner has added their own client
         if (!openskyKeySet()) throw new Error(`${e.message}; adsb.lol backup: ${e1.message}`);
@@ -819,7 +845,7 @@ async function refreshAircraft() {
   const j = await fetchAircraft();
   j.attribution = j.attribution || { name: PUBLIC_NAME, link: PUBLIC_LINK }; // adsb.fi asks to be credited (OpenSky sets its own when it is the backup)
   const now = Date.now();
-  for (const a of j.aircraft || []) {
+  for (const a of j.aircraft) {
     let f = firstSeen.get(a.hex);
     if (!f || now - f.last > 10 * 60000) firstSeen.set(a.hex, f = { first: now, last: now, pos: null, nw: !planesSeen[String(a.hex).toLowerCase()] });
     else f.last = now;
@@ -857,14 +883,18 @@ async function refreshAircraft() {
   for (const [hex, f] of firstSeen) if (now - f.last > 10 * 60000) { firstSeen.delete(hex); trackHist.delete(hex); }
   while (posLog.length && now - posLog[0][4] > POS_LOG_MS) posLog.shift();
   latest = { at: now, body: JSON.stringify(j) };
-  logAircraft(j.aircraft || [], now);
+  logAircraft(j.aircraft, now);
+  watchOverhead(j.aircraft, now);
 }
+// The background feed and every open page share one refresh, instead of each starting its own
+let refreshRun = null;
+const refreshShared = () => refreshRun || (refreshRun = refreshAircraft().finally(() => { refreshRun = null; }));
 let refreshing = false, lastTick = 0; // a slow/unreachable source must not stack up overlapping refreshes
 setInterval(() => {
   if (refreshing || (!settings.localRx && !rxFound && Date.now() - lastTick < 1900)) return; // every second with your own receiver, else every 2
   lastTick = Date.now();
   refreshing = true;
-  refreshAircraft().catch(() => {}).finally(() => { refreshing = false; });
+  refreshShared().catch(() => {}).finally(() => { refreshing = false; });
 }, 1000);
 
 // ---------- exploring: live aircraft and ships wherever the map is scrolled to ----------
@@ -886,7 +916,7 @@ async function areaAircraft(lat, lon, nm) {
   if (r.status === 429) throw new Error('Public data rate limit hit - retrying shortly');
   if (r.status !== 200) throw new Error(`Public data unavailable (HTTP ${r.status})`);
   const j = JSON.parse(r.body);
-  const data = { now: j.now, aircraft: j.aircraft || j.ac || [], attribution: { name: PUBLIC_NAME, link: PUBLIC_LINK } };
+  const data = { now: j.now, aircraft: planesIn(j.aircraft || j.ac), attribution: { name: PUBLIC_NAME, link: PUBLIC_LINK } };
   areaCache = { key, at: Date.now(), data };
   const now = Date.now();
   for (const a of data.aircraft) rememberPlane(a, now);
@@ -916,9 +946,9 @@ function savePlanesSeen() {
   let list = Object.entries(planesSeen).filter(([hex, p]) => p.seen > cutoff || favs.has(hex)); // favourites are kept however old
   if (list.length > 20000) list = list.sort((x, y) => y[1].seen - x[1].seen).slice(0, 20000);
   planesSeen = Object.fromEntries(list);
-  try { fs.writeFileSync(PLANES_SEEN_FILE, JSON.stringify(planesSeen)); } catch (e) {}
+  try { writeSafe(PLANES_SEEN_FILE, JSON.stringify(planesSeen)); } catch (e) {}
 }
-setInterval(savePlanesSeen, 60000);
+setInterval(savePlanesSeen, 5 * 60000); // every 5 minutes: with a month of planes this file is several MB
 
 // Normalise what someone typed: a tail number ("n1932k", "G-EUPT") or a 6-character ICAO hex code ("a175f8")
 function planeQuery(q) {
@@ -998,7 +1028,7 @@ async function addFavorite(text) {
   const list = settings.favorites || [];
   if (!list.some(f => f.hex === hex)) list.push({ reg: info?.reg || q.reg || planesSeen[hex]?.reg || hex.toUpperCase(), hex, type: info?.type || planesSeen[hex]?.desc || '', owner: info?.owner || '', added: Date.now() });
   settings.favorites = list.slice(-50);
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+  saveSettings();
   favNext = Math.max(0, settings.favorites.findIndex(f => f.hex === hex)); // check the new one first
 }
 // Planes everyone starts with in Favorite planes. Each is added once per install (remembered in settings.json), so
@@ -1011,13 +1041,13 @@ async function addDefaultFavorites() {
     if (done.includes(reg)) continue;
     try { await addFavorite(reg); } catch (e) { console.log(`Default favorite ${reg} not added: ${e.message}`); continue; }
     settings.defaultFavs = [...(settings.defaultFavs || []), reg];
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+    saveSettings();
     console.log(`Default favorite added: ${reg}`);
   }
 }
 function removeFavorite(hex) {
   settings.favorites = (settings.favorites || []).filter(f => f.hex !== hex);
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+  saveSettings();
 }
 let favNext = 0;
 setInterval(() => {
@@ -1067,8 +1097,8 @@ function record(key, value, lower, p, hex, now) {
   recordsDirty = true;
 }
 const saveLog = () => {
-  try { fs.writeFileSync(LOG_FILE, JSON.stringify({ today: log, history })); } catch (e) {}
-  if (recordsDirty) { recordsDirty = false; try { fs.writeFileSync(RECORDS_FILE, JSON.stringify(records)); } catch (e) {} }
+  try { writeSafe(LOG_FILE, JSON.stringify({ today: log, history })); } catch (e) {}
+  if (recordsDirty) { recordsDirty = false; try { writeSafe(RECORDS_FILE, JSON.stringify(records)); } catch (e) {} }
 };
 setInterval(saveLog, 60000);
 
@@ -1101,6 +1131,77 @@ function logAircraft(list, now) {
   }
 }
 
+// ---------- overhead passes: watched here, so they count with no dashboard open ----------
+// The close-up and the voice belong to an open dashboard page. This notices the same passes in the background, keeps them
+// in overhead-log.json (30 days) for Today's log > Overhead, and, when nobody has a dashboard in view on this PC, asks the
+// tray helper to show a Windows notification. It follows the page's own choices (the overhead distance, Overhead Plane
+// Alert, quiet hours, which kinds of planes are shown, units), which the page mirrors into settings.json.
+const PASS_FILE = path.join(APP_DIR, 'overhead-log.json'), PASS_GAP_MS = 2 * 60000; // out of the circle this long, then back: a new pass (as on the page)
+let passes = [], passesDirty = false; // { hex, f, r, t, d, o, at, last, cd, alt, gs, air, from, to }, oldest first
+try { const p = JSON.parse(fs.readFileSync(PASS_FILE, 'utf8')); if (Array.isArray(p)) passes = p; } catch (e) {}
+function savePasses() {
+  if (!passesDirty) return;
+  passesDirty = false;
+  const cutoff = Date.now() - 30 * 86400e3;
+  passes = passes.filter(p => p.at > cutoff).slice(-5000);
+  try { writeSafe(PASS_FILE, JSON.stringify(passes)); } catch (e) {}
+}
+setInterval(savePasses, 60000);
+function pagePref(key, fallback) { try { const v = settings.mirror?.[key]; return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } }
+function quietNow(now) { // the page's isQuiet()
+  if (!pagePref('skyQuiet', true)) return false;
+  const mins = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0); };
+  const d = new Date(now), t = d.getHours() * 60 + d.getMinutes(), a = mins(pagePref('skyQuietFrom', '22:00')), b = mins(pagePref('skyQuietTo', '07:00'));
+  return a === b ? false : a < b ? t >= a && t < b : t >= a || t < b;
+}
+function hiddenOnPage(a) { // planes switched off with the Personal / Commercial / Military buttons (never emergencies or favorites), and airport vehicles
+  if (/^C[12]$/.test(a.category || '') && !pagePref('skyGround', true)) return true;
+  if (/^7[567]00$/.test(a.squawk || '') || (a.emergency && a.emergency !== 'none') || (settings.favorites || []).some(f => f.hex === a.hex)) return false;
+  const kind = a.dbFlags & 1 || (a.pa?.[3] === 'Mil' && pagePref('skyPlaneAlert', true)) ? 'skyKindMilitary' : /^[A-Z]{3}\d/.test((a.flight || '').trim()) ? 'skyKindCommercial' : 'skyKindPersonal';
+  return !pagePref(kind, true);
+}
+const overNow = new Map(); // hex -> its pass, while it is in the circle or left under 2 minutes ago
+for (const p of passes) if (Date.now() - p.last < PASS_GAP_MS) overNow.set(p.hex, p); // carry on after a restart
+function watchOverhead(list, now) {
+  const home = settings.home;
+  if (!home) return;
+  const mi = Number(pagePref('skyAlertMi', 2.3)) || 2.3;
+  for (const [hex, p] of overNow) if (now - p.last > PASS_GAP_MS) overNow.delete(hex);
+  for (const a of list) {
+    if (a.lat == null || a.lon == null || (a.seen_pos ?? 0) > 30 || a.alt_baro === 'ground') continue;
+    const d = distMi(home, [a.lat, a.lon]);
+    if (d >= mi || hiddenOnPage(a)) continue;
+    let p = overNow.get(a.hex);
+    const isNew = !p;
+    if (isNew) { p = { hex: a.hex, at: now, cd: Infinity }; overNow.set(a.hex, p); passes.push(p); }
+    p.last = now; passesDirty = true;
+    if (a.flight && a.flight.trim()) p.f = a.flight.trim();
+    if (a.r) p.r = a.r; if (a.t) p.t = a.t; if (a.desc) p.d = a.desc; if (a.ownOp) p.o = a.ownOp;
+    if (d < p.cd) { p.cd = +d.toFixed(2); p.alt = typeof a.alt_baro === 'number' ? a.alt_baro : a.alt_geom ?? null; p.gs = a.gs ?? null; }
+    if (isNew) passStarted(p, a).catch(() => {});
+  }
+}
+async function passStarted(p, a) {
+  // who flies it and where it's going, waiting at most 4 s so the notification still comes while the plane is up there
+  const known = lookup(String(a.hex).toLowerCase().replace('~', ''), p.f || '', p.r || '', '', '', p.t || '').then(L => {
+    const ports = L.flight?.airports || [];
+    if (L.flight?.airline) p.air = L.flight.airline;
+    if (ports.length >= 2) { p.from = ports[0].label; p.to = ports[ports.length - 1].label; }
+    if (!p.d && L.info) p.d = [L.info.manufacturer, L.info.type].filter(Boolean).join(' ');
+    passesDirty = true;
+  }).catch(() => {});
+  await Promise.race([known, new Promise(r => setTimeout(r, 4000))]);
+  if (settings.bgAlerts === false || !pagePref('skyTakeover', true) || quietNow(Date.now()) || Date.now() - dashSeen < 10000) return;
+  const units = pagePref('skyUnits', pagePref('skyNautical', true) ? 'pilot' : 'everyday'), title = s => String(s).toLowerCase().replace(/(^|[\s\-/(])([a-z])/g, (m, x, c) => x + c.toUpperCase());
+  const speed = p.gs == null ? '' : units === 'pilot' ? Math.round(p.gs) + ' kt' : units === 'metric' ? Math.round(p.gs * 1.852) + ' km/h' : Math.round(p.gs * 1.15078) + ' mph';
+  trayAlerts.push({ seq: ++alertSeq, at: Date.now(), title: `Overhead now: ${p.f || p.r || p.hex.toUpperCase()}`,
+    text: [p.air || (p.d ? '' : p.o && title(p.o)), p.d ? title(p.d) : p.t].filter(Boolean).join(' · ') + '\n'
+      + [p.alt != null ? p.alt.toLocaleString('en-US') + ' ft' : '', speed].filter(Boolean).join(' · ') + (p.from ? `\n${p.from} to ${p.to}` : '') });
+  if (trayAlerts.length > 20) trayAlerts.shift();
+}
+// what the tray helper picks up (/api/alerts). alertSeq starts at the clock so it keeps counting up across restarts
+let alertSeq = Date.now(), dashSeen = 0; const trayAlerts = []; // dashSeen: when a dashboard was last in view on this PC (/api/speaker)
+
 function logSummary() {
   const P = Object.entries(log.planes).map(([hex, p]) => ({ hex, ...p }));
   const base = p => ({ hex: p.hex, flight: p.f || '', reg: p.r || '', type: p.t || '', desc: p.d || '', owner: p.o || '', mil: p.m || 0 });
@@ -1123,6 +1224,7 @@ function logSummary() {
     types: countBy(p => p.d || p.t),
     special: P.filter(p => p.m).sort((a, b) => b.first - a.first).slice(0, 12).map(p => ({ ...base(p), first: p.first, cd: p.cd })),
     history: history.slice(-7),
+    passes: passes.filter(p => p.at > Date.now() - 24 * 3600e3).slice(-60).reverse(), // through the last 24 hours, newest first
     records: { since: records.since, best: records.best, typesEver: Object.keys(records.types).length,
       newTypes: P.filter(p => p.nt).map(p => ({ ...base(p), first: p.first })).slice(-12).reverse() },
   };
@@ -1491,6 +1593,7 @@ function send(res, status, body, type = 'application/json') {
   res.end(body);
 }
 
+const MIRROR_SKIP = ['skyAnnounced', 'skyTraySync']; // the page's running notes, not choices: they change every few seconds
 let clientLogAt = 0, clientLogCount = 0;
 const isLocalReq = req => /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
 const server = http.createServer(async (req, res) => {
@@ -1498,7 +1601,7 @@ const server = http.createServer(async (req, res) => {
   try {
     // With network access on, other devices can watch but not change anything: settings, favorites, updates,
     // the debug log and the tray's controls stay with this PC.
-    if (!isLocalReq(req) && (req.method !== 'GET' || /^\/api\/(debuglog|update)/.test(url.pathname)))
+    if (!isLocalReq(req) && (req.method !== 'GET' || /^\/api\/(debuglog|update|alerts)/.test(url.pathname)))
       return send(res, 403, '{"error":"Only the PC running the app can change this"}');
     // Another website open in the browser must not be able to drive the app. A browser names the page that sent a
     // request in Origin (on anything but a plain GET) and marks it cross-site in Sec-Fetch-Site; the app's own page
@@ -1528,7 +1631,7 @@ const server = http.createServer(async (req, res) => {
             key: p.key, label: String(p.label || p.key).slice(0, 60), group: String(p.group || 'Settings').slice(0, 30), type: p.type,
             options: Array.isArray(p.options) ? p.options.slice(0, 60).map(o => [String(o[0]).slice(0, 80), String(o[1]).slice(0, 80)]) : undefined,
             min: p.min, max: p.max, step: p.step, unit: String(p.unit || '').slice(0, 6), scale: +p.scale || 1, value: p.value }));
-          fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+          saveSettings();
         }
         return send(res, 200, '{"ok":true}');
       }
@@ -1540,16 +1643,22 @@ const server = http.createServer(async (req, res) => {
       // this PC beats one on another device; otherwise the first page keeps it until it stops asking (8 s).
       const b = JSON.parse(await readBody(req) || '{}'), now = Date.now(), id = String(b.id || '').slice(0, 40);
       const score = (b.vis ? 2 : 0) + (isLocalReq(req) ? 1 : 0);
+      if (b.vis && isLocalReq(req)) dashSeen = now;
       if (id && (!speaker || speaker.id === id || now - speaker.at > 8000 || score > speaker.score)) speaker = { id, at: now, score };
       return send(res, 200, JSON.stringify({ owner: !!id && speaker.id === id }));
     }
+    if (url.pathname === '/api/alerts') { // the tray helper asks every 2 s: what to show as a Windows notification
+      const since = Number(url.searchParams.get('since')) || 0;
+      return send(res, 200, JSON.stringify({ seq: alertSeq, alerts: since ? trayAlerts.filter(x => x.seq > since && Date.now() - x.at < 30000) : [] }));
+    }
     if (url.pathname === '/api/mirror') { // this PC's copy of the dashboard's saved choices (the page's save() in index.html)
       if (!isLocalReq(req)) return send(res, 403, '{}'); // phones and tablets keep their own
+      for (const k of MIRROR_SKIP) if (settings.mirror) delete settings.mirror[k];
       if (req.method === 'POST') {
         const b = JSON.parse(await readBody(req) || '{}');
         settings.mirror = settings.mirror || {};
-        for (const [k, v] of Object.entries(b)) if (/^sky\w{1,60}$/.test(k) && typeof v === 'string' && v.length < 20000) settings.mirror[k] = v;
-        fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+        for (const [k, v] of Object.entries(b)) if (/^sky\w{1,60}$/.test(k) && !MIRROR_SKIP.includes(k) && typeof v === 'string' && v.length < 20000) settings.mirror[k] = v;
+        saveSettings();
         return send(res, 200, '{"ok":true}');
       }
       return send(res, 200, JSON.stringify(settings.mirror || {}));
@@ -1561,7 +1670,7 @@ const server = http.createServer(async (req, res) => {
       const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'localRx', 'localRxAuto', 'startZoom', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openaipKey', 'cartoKey', 'acarsHub', 'acarsAuto', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
       const wasLan = !!settings.lanAccess;
       settings = Object.fromEntries(Object.entries(settings).filter(([k]) => keep.includes(k)));
-      fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+      saveSettings();
       console.log('Settings reset to default' + (b.everything ? ', including home, accounts and favorites' : ''));
       if (wasLan) setTimeout(relisten, 500);
       if (b.everything) { setTimeout(aisRefresh, 500); setTimeout(watchConnect, 1000); }
@@ -1584,7 +1693,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, '{"ok":true}');
     }
     if (url.pathname === '/api/aircraft') {
-      if (!latest || Date.now() - latest.at > (settings.localRx || rxFound ? 1000 : FEED_MS)) await refreshAircraft();
+      if (!latest || Date.now() - latest.at > (settings.localRx || rxFound ? 1000 : FEED_MS)) await refreshShared();
       return send(res, 200, latest.body);
     }
     if (url.pathname === '/api/shipinfo') {
@@ -1622,7 +1731,7 @@ const server = http.createServer(async (req, res) => {
       const local = /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
       if (!local || req.headers['x-ft-tray'] !== '1') return send(res, 403, '{"error":"forbidden"}');
       send(res, 200, '{"ok":true}');
-      saveLog(); saveLastSeen(); savePlanesSeen();
+      saveLog(); saveLastSeen(); savePlanesSeen(); savePasses();
       return setTimeout(() => process.exit(0), 300);
     }
     if (url.pathname === '/api/open' && req.method === 'POST') {
@@ -1663,8 +1772,9 @@ const server = http.createServer(async (req, res) => {
         if ('aeroCap' in b) { const n = Math.round(Number(b.aeroCap)); if (Number.isFinite(n) && n >= 0) settings.aeroCap = Math.min(n, 1000000); }
         if ('openskyId' in b) { settings.openskyId = String(b.openskyId || '').trim().slice(0, 100); osToken = osLast = null; osBlockedUntil = 0; }
         if ('openskySecret' in b) { settings.openskySecret = String(b.openskySecret || '').trim().slice(0, 100); osToken = osLast = null; osBlockedUntil = 0; }
+        if ('bgAlerts' in b) settings.bgAlerts = !!b.bgAlerts;
         if ('lanAccess' in b &&!!b.lanAccess !== !!settings.lanAccess) { settings.lanAccess = !!b.lanAccess; setTimeout(relisten, 500); }
-        fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+        saveSettings();
         aisRefresh();
         latest = null; // next page poll fetches for the new location
         lastPublic = null;
@@ -1683,6 +1793,7 @@ const server = http.createServer(async (req, res) => {
         aeroKeySet: !!settings.aeroKey, aeroKeyHint: settings.aeroKey && isLocalReq(req) ? '••••' + settings.aeroKey.slice(-4) : '',
         openskySet: openskyKeySet(), openskyHint: settings.openskyId && isLocalReq(req) ? '••••' + settings.openskyId.slice(-4) : '',
         aishubUser: aishubUser(), aisKeySet: !!aisKey(), aisKeyHint: aisKey() && isLocalReq(req) ? '••••' + aisKey().slice(-4) : '',
+        bgAlerts: settings.bgAlerts !== false,
         lanAccess: !!settings.lanAccess, lanUrls: lanUrls(), thisPc: isLocalReq(req),
         localUrl: `http://localhost:${PORT}`, networkUrls: isLocalReq(req) ? networkUrls() : [],
       }));
@@ -1691,7 +1802,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/update') {
       if (req.method === 'POST') {
         const b = JSON.parse((await readBody(req)) || '{}');
-        if ('autoUpdate' in b) { settings.autoUpdate = !!b.autoUpdate; fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1)); }
+        if ('autoUpdate' in b) { settings.autoUpdate = !!b.autoUpdate; saveSettings(); }
         if (b.check) await checkForUpdate();
         if (b.install) applyUpdate().catch(() => {});
       }
@@ -1725,7 +1836,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/home' && req.method === 'POST') {
       // the page tells us where home is, so the daily log's "closest pass" uses the right spot
       const h = JSON.parse(await readBody(req));
-      if (isFinite(h.lat) && isFinite(h.lon)) { settings.home = [+h.lat, +h.lon]; fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings)); aisRefresh(); }
+      if (isFinite(h.lat) && isFinite(h.lon)) { settings.home = [+h.lat, +h.lon]; saveSettings(); aisRefresh(); }
       return send(res, 200, '{"ok":true}');
     }
     if (url.pathname === '/api/findship') {
@@ -2301,8 +2412,8 @@ async function applyUpdate() {
     fs.writeFileSync(fresh, dl.body);
     try { fs.unlinkSync(old); } catch (e) {}
     fs.renameSync(exe, old);
-    fs.renameSync(fresh, exe);
-    saveLog();
+    try { fs.renameSync(fresh, exe); } catch (e) { fs.renameSync(old, exe); throw e; } // couldn't put the new one in: put this one back, so the app still starts next time
+    saveLog(); savePlanesSeen(); savePasses();
     require('child_process').spawn(exe, [], { detached: true, stdio: 'ignore', windowsHide: true, cwd: APP_DIR, env: { ...process.env, FT_RESTART: '1', FT_HIDDEN: '1', NO_BROWSER: '1' } }).unref();
     console.log('Update installed - restarting.');
     setTimeout(() => process.exit(0), 500);
@@ -2394,15 +2505,16 @@ let prefSeq = 0;
 const trayChanges = []; // { seq, at, key, value }: the last 100 changes picked in the tray
 const appPrefs = () => [
   { key: 'app:autoUpdate', label: 'Install updates automatically', group: 'App', type: 'bool', value: autoUpdate() },
+  { key: 'app:bgAlerts', label: 'Overhead notifications when the dashboard is closed', group: 'App', type: 'bool', value: settings.bgAlerts !== false },
   { key: 'app:lanAccess', label: 'Network access (other devices can watch)', group: 'App', type: 'bool', value: !!settings.lanAccess },
 ];
 function setPref(key, value) {
   if (key.startsWith('app:')) {
     const k = key.slice(4), on = !!value;
-    if (!['autoUpdate', 'lanAccess'].includes(k)) return false;
+    if (!['autoUpdate', 'lanAccess', 'bgAlerts'].includes(k)) return false;
     const was = !!settings[k];
     settings[k] = on;
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+    saveSettings();
     if (k === 'lanAccess' && was !== on) setTimeout(relisten, 500);
     console.log(`Tray: ${k} ${on ? 'on' : 'off'}`);
     return true;
@@ -2410,7 +2522,7 @@ function setPref(key, value) {
   const p = (settings.pagePrefs || []).find(x => x.key === key);
   if (!p) return false;
   p.value = value;
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1));
+  saveSettings();
   trayChanges.push({ seq: ++prefSeq, at: Date.now(), key, value });
   if (trayChanges.length > 100) trayChanges.shift();
   return true;
@@ -2484,7 +2596,7 @@ function startedUp() {
   PORT = server.address().port;
   if (!process.env.PORT && PORT !== (Number(settings.port) || 8090)) { // remember a moved port; the default needs no saving
     settings.port = PORT;
-    try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 1)); } catch (e) {}
+    try { saveSettings(); } catch (e) {}
   }
   setTimeout(addDefaultFavorites, 6000);
   aisConnect();

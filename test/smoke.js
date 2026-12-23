@@ -1,6 +1,7 @@
 // Checks run before every release (release.cmd, and again on GitHub before the .exe is built):
 //   1. server.js and the page's script have no syntax errors
 //   2. the app starts and its main addresses answer
+//      and planes overhead are noticed with no dashboard open (test/overhead.js)
 //   3. the dashboard loads in a real browser (headless Edge or Chrome, demo data) with no errors, a map that has
 //      a size, planes in the list, and a tooltip on every control (the page checks itself: ?selftest in index.html)
 // Usage: node test/smoke.js      Exits 0 when everything passes, 1 with the reasons when not.
@@ -20,6 +21,7 @@ function get(url, method = 'GET', body) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function browser() {
+  if (process.env.BROWSER_EXE) return process.env.BROWSER_EXE; // any Chromium, for running the checks off Windows
   const bases = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
   for (const rel of ['Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe'])
     for (const b of bases) { const p = path.join(b, rel); if (fs.existsSync(p)) return p; }
@@ -66,6 +68,10 @@ function browser() {
   if (posed !== 403) bad('a request under another website\'s name was answered ' + posed + ' (wanted 403)');
   if (!fails.length) ok(routes.length + ' addresses answer, and other websites are refused');
 
+  // the background overhead watch, against a pretend receiver (its own copy of the app, in a temporary folder)
+  try { cp.execFileSync(process.execPath, [path.join(__dirname, 'overhead.js')], { stdio: 'pipe', timeout: 120000 }); ok('overhead passes are noticed with no dashboard open, and the feed recovers from dropped connections'); }
+  catch (e) { bad('overhead watch:\n' + String(e.stdout || e.message)); }
+
   // 3. the page, in a real browser
   const exe = browser();
   if (!exe) console.log('  skip  no Edge or Chrome found, so the page was not opened');
@@ -74,7 +80,7 @@ function browser() {
     for (const [name, size] of [['computer', '1500,900'], ['phone', '390,800']]) {
       let dom = '';
       try {
-        dom = cp.execFileSync(exe, ['--headless=new', '--disable-gpu', '--mute-audio', '--no-first-run', '--window-size=' + size, '--virtual-time-budget=12000',
+        dom = cp.execFileSync(exe, ['--headless=new', '--disable-gpu', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--mute-audio', '--no-first-run', '--window-size=' + size, '--virtual-time-budget=12000',
           '--user-data-dir=' + profile, '--dump-dom', BASE + '/?demo&selftest'], { encoding: 'utf8', timeout: 90000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
       } catch (e) { bad(`${name}: the browser could not load the page (${e.message.split('\n')[0]})`); continue; }
       const m = dom.match(/data-selftest="([^"]*)"/);
