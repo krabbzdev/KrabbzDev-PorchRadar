@@ -1156,11 +1156,18 @@ function quietNow(now) { // the page's isQuiet()
   const d = new Date(now), t = d.getHours() * 60 + d.getMinutes(), a = mins(pagePref('skyQuietFrom', '22:00')), b = mins(pagePref('skyQuietTo', '07:00'));
   return a === b ? false : a < b ? t >= a && t < b : t >= a || t < b;
 }
-function hiddenOnPage(a) { // planes switched off with the Personal / Commercial / Military buttons (never emergencies, favorites or Watch list planes), and airport vehicles
+function typeHidden(a) { // the page's type filter (Settings > Planes > Aircraft types); keep in step with setTypes in index.html
+  const mode = pagePref('skyTypeMode', 'all');
+  if (mode !== 'only' && mode !== 'hide') return false;
+  const codes = String(pagePref('skyTypeList', '')).toUpperCase().split(/[\s,;]+/).filter(c => /^[A-Z0-9*]{2,8}$/.test(c) && /[A-Z0-9]/.test(c));
+  if (!codes.length) return false;
+  return new RegExp('^(' + codes.map(c => c.replace(/\*+/g, '.*')).join('|') + ')$').test(String(a.t || '').toUpperCase()) === (mode === 'hide');
+}
+function hiddenOnPage(a) { // planes switched off with the Personal / Commercial / Military buttons or the type filter (never emergencies, favorites or Watch list planes), and airport vehicles
   if (/^C[12]$/.test(a.category || '') && !pagePref('skyGround', true)) return true;
   if (/^7[567]00$/.test(a.squawk || '') || (a.emergency && a.emergency !== 'none') || hotOf(a)) return false;
   const kind = a.dbFlags & 1 || (a.pa?.[3] === 'Mil' && pagePref('skyPlaneAlert', true)) ? 'skyKindMilitary' : /^[A-Z]{3}\d/.test((a.flight || '').trim()) ? 'skyKindCommercial' : 'skyKindPersonal';
-  return !pagePref(kind, true);
+  return !pagePref(kind, true) || typeHidden(a);
 }
 const overNow = new Map(); // hex -> its pass, while it is in the circle or left under 2 minutes ago
 for (const p of passes) if (Date.now() - p.last < PASS_GAP_MS) overNow.set(p.hex, p); // carry on after a restart

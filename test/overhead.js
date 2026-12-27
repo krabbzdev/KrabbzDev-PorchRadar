@@ -79,6 +79,12 @@ const rx = http.createServer((q, r) => {
     await quiet('ccc003', 'with the setting off');
 
     await j('/api/mirror', { skyQuiet: 'false' }); // picks up the usage counter the settings answer above started
+    // the type filter: every pretend plane is a B738
+    const logs = async (hex, mode, list) => { await j('/api/mirror', { skyTypeMode: JSON.stringify(mode), skyTypeList: JSON.stringify(list) }); planes = [at(hex, 'TYP' + hex.slice(-1), 1, 2000)]; return !!await until(async () => (await passed(hex)).length, 5000); };
+    const got4 = [await logs('eee001', 'hide', 'c172, b73*'), await logs('eee002', 'only', 'A320 C172'), await logs('eee003', 'only', 'C172, b738'), await logs('eee004', 'only', ' ,, !! '), await logs('fff009', 'hide', 'B738')];
+    check(got4.join() === 'false,false,true,true,true', 'the type filter hides, shows, ignores an empty list and never hides a favorite: ' + got4);
+    await j('/api/mirror', { skyTypeMode: '"all"', skyQuiet: 'false' });
+
     const before = fs.statSync(file).mtimeMs;
     for (let i = 0; i < 5; i++) await j('/api/mirror', { skyTraySync: String(Date.now()), skyAnnounced: `[["a",${i}]]`, skyQuiet: 'false' });
     check(JSON.parse(fs.readFileSync(file, 'utf8')).bgAlerts === false && !fs.existsSync(file + '.tmp'), 'settings.json is saved whole');

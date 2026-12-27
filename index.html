@@ -307,6 +307,8 @@
   .kind-bar button { border-radius: 999px; padding: 4px 12px; font-size: 12px; border-color: transparent; background: transparent; color: var(--muted); }
   .kind-bar .kind-btns { display: flex; gap: 4px; }
   .kind-bar.collapsed .kind-btns, .kind-bar:not(.collapsed) .kind-show { display: none; }
+  .kind-bar button.kind-types { color: var(--accent); max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kind-bar button.kind-types[hidden] { display: none; }
   .kind-bar button.kind-x { padding: 4px 8px; color: var(--muted); }
   .kind-bar button.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
   .map-cog { position: absolute; left: 40px; top: 0; width: 210px; padding: 10px 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.45); font: 12px Inter, sans-serif; cursor: default; }
@@ -784,7 +786,7 @@
   a.adsbx { color: var(--accent); text-decoration: none; cursor: pointer; }
   a.adsbx:hover { text-decoration: underline; }
   a.adsbx.chip { font: 600 11px Inter, sans-serif; padding: 1px 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-  #sayTags button { font: 600 11px Inter, sans-serif; padding: 1px 8px; margin: 2px 2px 0 0; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text); cursor: pointer; }
+  #sayTags button, #typeNow button { font: 600 11px Inter, sans-serif; padding: 1px 8px; margin: 2px 2px 0 0; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text); cursor: pointer; }
   a.adsbx.chip:hover { text-decoration: none; background: color-mix(in srgb, var(--accent) 18%, transparent); }
   a.adsbx.big { display: inline-block; font: 600 14px Inter, sans-serif; padding: 8px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
   dialog.ax-dlg { width: calc(94vw / var(--ui)); height: calc(90vh / var(--ui)); max-width: none; max-height: none; padding: 0; display: none; flex-direction: column; overflow: hidden; }
@@ -1448,6 +1450,15 @@
           <input type="checkbox" id="colorIn" data-pref="Colour planes by altitude" data-pref-group="Display"></label>
         <label class="srow"><div class="sl"><b>Ground vehicles</b><small>Fire trucks, tugs and other airport vehicles that send ADS-B.</small></div>
           <input type="checkbox" id="groundIn" data-pref="Ground vehicles" data-pref-group="Display"></label>
+        <div class="srow"><div class="sl"><b>Aircraft types</b><small>Show only the types you list, or hide them. It counts for the map, the list, the overhead close-up and notifications. Favorites, Watch list planes and emergencies always show.</small></div>
+          <select id="typeModeSel" data-pref="Aircraft types" data-pref-group="Display" aria-label="Aircraft types">
+            <option value="all">Show every type</option><option value="only">Show only these</option><option value="hide">Hide these</option>
+          </select></div>
+        <div class="srow sub" id="typeRow"><div class="sl" style="min-width:0">
+          <input type="text" id="typeListIn" maxlength="500" spellcheck="false" autocapitalize="characters" placeholder="C172, B738, A32*" aria-label="Aircraft type codes" style="width:100%;margin:0">
+          <small>Type codes with commas between them. A * stands for anything: A32* is A320, A321 and so on.</small>
+          <small id="typeMsg" role="status"></small>
+          <small id="typeNow"></small></div></div>
         <label class="srow"><div class="sl"><b>Auto-select the closest plane</b><small>When no plane is open, open the closest one in your circle. Turn off to browse freely.</small></div>
           <input type="checkbox" id="autoSelIn" data-pref="Auto-select closest plane" data-pref-group="Display"></label>
       </div>
@@ -1725,6 +1736,7 @@ function mirrorFlush() {
   if (body !== '{}') fetch('/api/mirror', { method: 'POST', body, keepalive: true }).catch(() => {});
 }
 if (mirrorOn) setTimeout(mirrorFlush, 1000);
+addEventListener('pagehide', () => { if (mirrorOn) mirrorFlush(); }); // a choice made just before a reload or closing the page must not be lost
 function load(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
 function save(k, v) {
   const s = JSON.stringify(v);
@@ -2500,6 +2512,20 @@ $('cogMap').addEventListener('change', e => setMapStyle(e.target.value));
 // Personal / Commercial / Military buttons across the top of the map: each switches that kind of plane on or off
 const KIND_ON = { personal: load('skyKindPersonal', true), commercial: load('skyKindCommercial', true), military: load('skyKindMilitary', true) };
 const planeKind = a => specialOf(a) === 'military' ? 'military' : /^[A-Z]{3}\d/.test(a.flight || '') ? 'commercial' : 'personal'; // an airline code and a number means commercial; the rest is private, small and helicopters
+// Aircraft types to show or hide (Settings > Planes), by type code. server.js has the same rule (typeHidden) for notifications.
+const typeSeen = new Map(); // type code -> when it was last in range, hidden or not: the "In range now" suggestions
+let typeMode = 'all', typeText = '', typeRe = null; // typeRe: null while nothing is filtered
+const typeCodes = text => [...new Set(String(text).toUpperCase().split(/[\s,;]+/).filter(c => /^[A-Z0-9*]{2,8}$/.test(c) && /[A-Z0-9]/.test(c)))];
+function setTypes(mode, text) {
+  typeMode = ['only', 'hide'].includes(mode) ? mode : 'all'; typeText = String(text || '').slice(0, 500);
+  const codes = typeCodes(typeText);
+  typeRe = typeMode !== 'all' && codes.length ? new RegExp('^(' + codes.map(c => c.replace(/\*+/g, '.*')).join('|') + ')$') : null; // an empty list filters nothing, so it can't blank the map
+  $('typeChip').hidden = !typeRe; $('typeChip').textContent = typeRe ? (typeMode === 'only' ? 'Only ' : 'No ') + codes.join(', ') : '';
+  $('typeRow').hidden = typeMode === 'all';
+  const bad = typeText.split(/[\s,;]+/).filter(c => c && !typeCodes(c).length);
+  $('typeMsg').textContent = bad.length ? `Not a type code: ${bad.slice(0, 3).join(', ')}` : !codes.length ? 'Nothing listed yet, so every type shows.' : '';
+}
+const typeHidden = a => !!typeRe && typeRe.test((a.type || '').toUpperCase()) === (typeMode === 'hide'); // a plane with no known type: hidden by "only", kept by "hide"
 {
   const bar = document.createElement('div'); bar.className = 'kind-bar';
   const btns = document.createElement('span'); btns.className = 'kind-btns'; bar.appendChild(btns);
@@ -2516,6 +2542,10 @@ const planeKind = a => specialOf(a) === 'military' ? 'military' : /^[A-Z]{3}\d/.
   hide.onclick = () => setBar(true); show.onclick = () => setBar(false);
   btns.appendChild(hide); bar.appendChild(show); setBar(load('skyKindBarHidden', false));
   btns.querySelectorAll('button').forEach(b => { if (b !== hide) b.addEventListener('click', () => setBar(bar.classList.contains('collapsed'))); }); // keeps the pill's "n hidden" right
+  // a reminder while a type filter is on (Settings > Planes > Aircraft types), so missing planes are no mystery; a click opens it
+  const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'kind-types'; chip.id = 'typeChip'; chip.title = 'A type filter is on, so some planes are hidden. Click to change it.';
+  chip.onclick = () => openHome(false).then(() => showTab('planes'));
+  bar.appendChild(chip);
   L.DomEvent.disableClickPropagation(bar);
   map.getContainer().appendChild(bar);
 }
@@ -3049,6 +3079,14 @@ function trackedFor(a) {
 }
 
 // ---------- main update ----------
+function dropPlane(hex) { // off the map: no longer heard, or just switched off
+  const t = tracks.get(hex);
+  if (!t) return;
+  if (t.marker) t.marker.remove();
+  if (t.trail) t.trail.remove();
+  tracks.delete(hex);
+  if (selected === hex) select(null);
+}
 function update(list) {
   const now = Date.now();
   const seen = new Set();
@@ -3058,7 +3096,8 @@ function update(list) {
     const a = normalize(raw);
     if (a.seenPos > 60) continue;
     if (!showGround && /^C[12]$/.test(a.category)) continue; // emitter category C1/C2: airport emergency and service vehicles
-    if (!KIND_ON[planeKind(a)] && !emergencyOf(a) && !isHot(a)) continue; // hidden by the Personal / Commercial / Military buttons (emergencies, favorites and Watch list matches always show)
+    if (a.type) typeSeen.set(a.type.toUpperCase(), now);
+    if ((!KIND_ON[planeKind(a)] || typeHidden(a)) && !emergencyOf(a) && !isHot(a)) { dropPlane(a.hex); continue; } // hidden by the Personal / Commercial / Military buttons or the type filter (emergencies, favorites and Watch list matches always show)
     a.dist = home ? distMi(home, [a.lat, a.lon]) : null;
     a.brg = home ? bearing(home, [a.lat, a.lon]) : null;
     a.inside = home ? a.dist <= radius : true;
@@ -3109,12 +3148,7 @@ function update(list) {
   }
   // drop aircraft we no longer hear
   for (const [hex, t] of tracks) {
-    if (!seen.has(hex) && now - t.updated > 30000) {
-      if (t.marker) t.marker.remove();
-      if (t.trail) t.trail.remove();
-      tracks.delete(hex);
-      if (selected === hex) select(null);
-    }
+    if (!seen.has(hex) && now - t.updated > 30000) dropPlane(hex);
   }
   current = rows;
   trackWallSeen();
@@ -3152,7 +3186,7 @@ function render() {
   // list
   $('listH').textContent = home ? `Within ${radius} mi of home · closest first` : 'All aircraft (set home to filter)';
   if (!inside.length) {
-    $('cards').innerHTML = `<div class="empty">${home ? `Quiet skies. Nothing within ${radius} miles right now.<br>New arrivals will pop in here automatically.` : 'Set your home location to see what is flying nearby.'}</div>`;
+    $('cards').innerHTML = `<div class="empty">${home ? `Quiet skies. Nothing${typeRe ? ' your type filter shows' : ''} within ${radius} miles right now.<br>New arrivals will pop in here automatically.` : 'Set your home location to see what is flying nearby.'}</div>`;
   } else {
     $('cards').innerHTML = inside.map(a => {
       const L = look(a.hex), photo = L.photo?.src;
@@ -5059,6 +5093,7 @@ function showTab(name) {
   const tab = document.querySelector(`.set-tabs [data-tab="${name}"]`);
   $('paneTitle').textContent = tab ? tab.textContent.replace(tab.querySelector('i')?.textContent || '', '').trim() : '';
   document.querySelector('.set-body').scrollTop = 0;
+  if (name === 'planes') drawTypeNow();
 }
 document.querySelectorAll('.set-tabs [data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
@@ -5938,6 +5973,16 @@ function redrawAll() {
   drawHome(); update(current.length ? rawCache() : []); renderLog(); renderAtcPicker(); renderFavs(); pollShips();
 }
 $('unitsSel').value = units;
+// the type filter's controls: the choice, the list, and the types flying now to click
+function drawTypeNow() {
+  const list = [...typeSeen].filter(([, t]) => Date.now() - t < 120000).map(([c]) => c).filter(c => /^[A-Z0-9]{2,4}$/.test(c)).sort().slice(0, 40), have = typeCodes(typeText);
+  $('typeNow').innerHTML = list.length ? 'In range now, click to add: ' + list.filter(c => !have.includes(c)).map(c => `<button type="button" data-c="${esc(c)}" title="Add ${esc(c)} to the list">${esc(c)}</button>`).join('') : '';
+}
+function saveTypes() { setTypes($('typeModeSel').value, $('typeListIn').value); save('skyTypeMode', typeMode); save('skyTypeList', typeText); drawTypeNow(); redrawAll(); }
+setTypes(load('skyTypeMode', 'all'), load('skyTypeList', ''));
+$('typeModeSel').value = typeMode; $('typeListIn').value = typeText;
+$('typeModeSel').addEventListener('change', saveTypes); $('typeListIn').addEventListener('change', saveTypes);
+$('typeNow').onclick = e => { const b = e.target.closest('button'); if (b) { $('typeListIn').value = [...typeCodes($('typeListIn').value), b.dataset.c].join(', '); saveTypes(); } };
 $('unitsSel').addEventListener('change', e => { units = e.target.value; nautical = units === 'pilot'; save('skyUnits', units); redrawAll(); });
 for (const [id, key, set] of [['utcIn', 'skyUtc', v => utcTimes = v], ['colorIn', 'skyColorPlanes', v => colorPlanes = v], ['groundIn', 'skyGround', v => showGround = v], ['autoSelIn', 'skyAutoSel', v => autoSel = v]]) {
   $(id).checked = load(key, id === 'colorIn' || id === 'groundIn');
@@ -6690,6 +6735,8 @@ const TIPS = {
   '#bigStats': 'Show the stats under the top bar as big cards with the detail line. Off: one slim strip of pills.',
   '#utcIn':'Show clock times in UTC (Zulu time), as pilots and flight plans use, instead of this device\'s own time.',
   '#colorIn': 'Colour each plane by its altitude (low is warm, high is cool). Off: every plane is the same blue.',
+  '#typeModeSel': 'Show every aircraft type, only the ones you list, or all but the ones you list.',
+  '#typeListIn': 'Aircraft type codes, like C172 for a Cessna 172 or B738 for a Boeing 737-800, with commas between them. A * stands for anything.',
   '#groundIn': 'Show airport ground vehicles (fire trucks, tugs and the like) that send ADS-B.',
   '#autoSelIn': 'When no plane is open, open the closest plane in your circle by itself.',
   '#aishubIn': 'Your AISHub username, if you share your own AIS receiver with AISHub. Leave empty if you are not a member.',

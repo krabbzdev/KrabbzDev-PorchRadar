@@ -60,6 +60,7 @@ bottom-right corner.
   altitude and destination. You can rewrite what it says in Settings → Alerts (🔔 Sound toggle)
 - **Alerts with the dashboard closed**: while the app runs in the tray, a plane overhead gives a Windows notification with
   who it is, how high and where it's going (click it to open the dashboard), and so does a favorite or Watch list plane coming in range, once per visit. Not during quiet hours; switch it off in Settings → Alerts
+- **Aircraft types**: show only the types you list (like `C172, B738`), or hide them, in Settings → Planes. Favorites, Watch list planes and emergencies always show
 - **Overhead log**: Today's log → Overhead lists every plane that passed inside your overhead circle in the last 24 hours, also
   while the dashboard was closed (kept 30 days in `overhead-log.json` next to the app)
 - **Airport and helipad details**: click any airport, heliport or seaplane base for its runways or helipads, radio
