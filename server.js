@@ -52,8 +52,7 @@ console.error = (...a) => { consoleError(...a); debugLog('ERROR', asText(a)); };
 process.on('uncaughtException', e => { debugLog('CRASH', e && e.stack || e); consoleError(e); process.exit(1); });
 
 let PORT = Number(process.env.PORT || 8090); // moves to another port if this one is taken by some other program (see the listen code at the bottom)
-// Defaults shown in Settings -> Your accounts until someone changes or clears them there.
-const DEFAULT_FA_USER = 'LoveFamily9999';      // FlightAware feeder whose stats are shown
+// Shown in Settings -> Your accounts until someone changes or clears it there.
 const DEFAULT_CONTACT = 'noreply@loves3d.com'; // contact Planespotters asks every app for
 const contactSetting = () => 'contact' in settings ? settings.contact : DEFAULT_CONTACT;
 
@@ -1072,6 +1071,13 @@ if (fs.existsSync(SETTINGS_FILE)) {
     console.log('settings.json could not be read; a copy was saved as settings.json.bad');
   }
 }
+// Up to build 84 every install started with the developer's FlightAware username, and saving Settings stored it. It is
+// taken out once; faUserOwn marks a username entered since then, which always stays. (Kept here only as a fingerprint.)
+const OLD_FA_USER = '1e868c0fac4d1318ea1b1b801e725721a1cdd70887546539122b28d27c73caf2';
+if (!settings.faUserOwn && typeof settings.faUser === 'string' && require('crypto').createHash('sha256').update(settings.faUser.toLowerCase()).digest('hex') === OLD_FA_USER) {
+  delete settings.faUser;
+  try { saveSettings(); } catch (e) { console.error('settings.json could not be saved: ' + e.message); } // tried again at the next start
+}
 
 function distMi(a, b) {
   const R = Math.PI / 180, dLat = (b[0] - a[0]) * R, dLon = (b[1] - a[1]) * R;
@@ -1435,7 +1441,7 @@ function registry(reg) {
 }
 
 // ---------- FlightAware feeder stats (your own public stats page), fetched at most every 30 minutes ----------
-const faUser = () => ('faUser' in settings ? settings.faUser : DEFAULT_FA_USER) || '';
+const faUser = () => settings.faUser || ''; // empty until someone enters their own
 let faCache = null;
 async function faStats() {
   if (!faUser()) return { notSet: true };
@@ -1730,7 +1736,7 @@ const server = http.createServer(async (req, res) => {
       // Settings > More > Reset settings to default: every option back to how a fresh install starts. Home, office,
       // accounts, the ship key, cruise lines and favorites are kept unless "everything" is asked for.
       const b = JSON.parse(await readBody(req) || '{}');
-      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'localRx', 'localRxAuto', 'startZoom', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openaipKey', 'cartoKey', 'acarsHub', 'acarsAuto', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
+      const keep = b.everything ? [] : ['home', 'homeLabel', 'homeName', 'office', 'faUser', 'faUserOwn', 'localRx', 'localRxAuto', 'startZoom', 'contact', 'aisKey', 'aishubUser', 'aeroKey', 'aeroCap', 'aeroUsage', 'openaipKey', 'cartoKey', 'acarsHub', 'acarsAuto', 'openskyId', 'openskySecret', 'cruiseLines', 'favorites'];
       const wasLan = !!settings.lanAccess;
       settings = Object.fromEntries(Object.entries(settings).filter(([k]) => keep.includes(k)));
       saveSettings();
@@ -1816,7 +1822,7 @@ const server = http.createServer(async (req, res) => {
         if ('homeName' in b) settings.homeName = String(b.homeName || '').slice(0, 40);
         if ('office' in b) settings.office = b.office && pt(b.office.pos)
           ? { name: String(b.office.name || 'Office').slice(0, 40), pos: pt(b.office.pos), label: String(b.office.label || '').slice(0, 120) } : null;
-        if ('faUser' in b && /^[A-Za-z0-9_.-]{0,40}$/.test(b.faUser || '')) { settings.faUser = b.faUser || ''; faCache = null; }
+        if ('faUser' in b && /^[A-Za-z0-9_.-]{0,40}$/.test(b.faUser || '')) { settings.faUser = b.faUser || ''; settings.faUserOwn = true; faCache = null; }
         if ('localRx' in b) { const v = await localRxBase(b.localRx); if (v !== null) { settings.localRx = v; rxUrl = null; rxFound = null; rxStatus = { ok: false }; if (!v) setTimeout(findReceiver, 500); } }
         if ('startZoom' in b && [0, 1, 2, 3].includes(+b.startZoom)) settings.startZoom = +b.startZoom; // Settings > Look > Start zoom, for every browser
         if ('localRxAuto' in b) { settings.localRxAuto = !!b.localRxAuto; if (!settings.localRxAuto) rxFound = null; else setTimeout(findReceiver, 500); }

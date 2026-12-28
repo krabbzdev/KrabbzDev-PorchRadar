@@ -5,6 +5,7 @@
 //   - none with a dashboard in view, in quiet hours or with the setting off, but the pass is still logged
 //   - a broken entry, a connection dropped halfway and an answer that never ends don't stop the feed
 //   - settings.json isn't rewritten when nothing changed
+//   - no FlightAware feeder stats until someone enters a username
 // Usage: node test/overhead.js [folder with server.js]      Exits 0 when everything passes.
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), os = require('os');
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..')), HOME = [0.5, -30]; // mid-Atlantic: no real planes
@@ -32,6 +33,7 @@ const rx = http.createServer((q, r) => {
   const until = async (fn, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(300)) { const v = await fn().catch(() => null); if (v) return v; } return null; };
   try {
     if (!await until(() => j('/api/version'), 15000)) throw new Error('the app did not start');
+    check((await j('/api/settings')).faUser === '' && (await j('/api/fastats')).notSet === true, 'no FlightAware feeder stats until a username is entered');
     let seq = (await j('/api/alerts')).seq;
     const alerts = async () => { const r = await j('/api/alerts?since=' + seq); if (r.alerts.length) seq = r.seq; return r.alerts; };
     const passed = async hex => (await j('/api/log')).passes.filter(p => p.hex === hex);
