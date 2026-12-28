@@ -23,7 +23,10 @@ if (sea && process.platform === 'win32' && !process.env.FT_HIDDEN) {
   } catch (e) {}
 }
 const APP_DIR = sea ? path.dirname(process.execPath) : __dirname;
-const indexHtml = () => sea ? Buffer.from(sea.getAsset('index.html')) : fs.readFileSync(path.join(__dirname, 'index.html'));
+const appFile = name => sea ? Buffer.from(sea.getAsset(name)) : fs.readFileSync(path.join(__dirname, name)); // a file shipped inside the app
+const indexHtml = () => appFile('index.html');
+// The map library (Leaflet 1.9.4, unchanged), so the dashboard opens with no internet. Each file is also listed in sea-config.json.
+const LIB = { '/lib/leaflet.js': 'text/javascript; charset=utf-8', '/lib/leaflet.css': 'text/css; charset=utf-8', '/lib/leaflet-LICENSE.txt': 'text/plain; charset=utf-8' };
 // version + build number, bumped by build-exe.cmd on every build and baked into the .exe
 let VERSION = { version: '1.0', build: 'dev', date: null };
 try { VERSION = JSON.parse(sea ? Buffer.from(sea.getAsset('version.json')).toString() : fs.readFileSync(path.join(__dirname, 'version.json'), 'utf8')); } catch (e) {}
@@ -1686,6 +1689,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return send(res, 200, indexHtml(), 'text/html; charset=utf-8');
     }
+    if (Object.hasOwn(LIB, url.pathname)) return send(res, 200, appFile(url.pathname.slice(1)), LIB[url.pathname]);
     if (url.pathname === '/api/debuglog') {
       // ?email=1 (POST): open an email with it attached; otherwise download it
       if (req.method === 'POST') return send(res, 200, JSON.stringify({ ok: true, file: emailDebugReport() }));

@@ -6,8 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KrabbzDev's Porch Radar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<!-- the fonts are the one thing here from the internet: media="print" lets the page open without waiting for them -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/lib/leaflet.css">
 <style>
   :root {
     --ui: 1; /* UI scale (Settings > Display); vh/vw sizes are divided by it so the page still fills the window */
@@ -1682,7 +1683,7 @@
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/lib/leaflet.js"></script>
 <script>
 const DEMO = new URLSearchParams(location.search).has('demo');
 const WALLWIN = new URLSearchParams(location.search).has('wall'); // this page is the Flight Wall's own window
@@ -4791,7 +4792,9 @@ async function poll() {
     $('live').className = 'live off';
     $('liveTxt').textContent = 'Data offline';
     $('banner').className = 'banner show';
-    $('banner').textContent = `Radar jammed! Can't get aircraft data (${e.message}). Retrying every few seconds. It will keep retrying.`;
+    $('banner').textContent = /ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN|EHOSTUNREACH/.test(e.message)
+      ? "Radar jammed! The internet looks to be down, so there are no planes or map pictures right now. They'll come back by themselves when it does."
+      : `Radar jammed! Can't get aircraft data (${e.message}). Retrying every few seconds. It will keep retrying.`;
   }
 }
 

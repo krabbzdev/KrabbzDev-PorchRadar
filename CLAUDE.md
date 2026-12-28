@@ -5,6 +5,7 @@ A live dashboard of the planes flying over your house, shipped as a Windows app.
 ## Layout
 - `server.js`: the whole back end. No npm dependencies; keep it that way.
 - `index.html`: the whole front end, in one file.
+- `lib/`: Leaflet, unchanged, so the page opens with no internet. A new file there also goes in `LIB` in `server.js` and in `sea-config.json`.
 - `tray/Tray.cs`: the Windows tray icon. `installer/`: the Inno Setup installer.
 
 ## Run and check

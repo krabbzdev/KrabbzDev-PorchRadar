@@ -4,6 +4,9 @@
   "disableExperimentalSEAWarning": true,
   "assets": {
     "index.html": "index.html",
+    "lib/leaflet.js": "lib/leaflet.js",
+    "lib/leaflet.css": "lib/leaflet.css",
+    "lib/leaflet-LICENSE.txt": "lib/leaflet-LICENSE.txt",
     "version.json": "version.json",
     "tray.exe": "build/KrabbzDev-PorchRadar-Tray.exe"
   }

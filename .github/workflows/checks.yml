@@ -5,7 +5,7 @@ name: Checks
 on:
   push:
     branches: [main]
-    paths: ['server.js', 'index.html', 'tray/**', 'test/**', '.github/workflows/checks.yml']
+    paths: ['server.js', 'index.html', 'lib/**', 'sea-config.json', 'tray/**', 'test/**', '.github/workflows/checks.yml']
 
 permissions:
   contents: read

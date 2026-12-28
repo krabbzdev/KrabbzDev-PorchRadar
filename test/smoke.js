@@ -3,7 +3,8 @@
 //   2. the app starts and its main addresses answer
 //      and planes overhead are noticed with no dashboard open (test/overhead.js)
 //   3. the dashboard loads in a real browser (headless Edge or Chrome, demo data) with no errors, a map that has
-//      a size, planes in the list, and a tooltip on every control (the page checks itself: ?selftest in index.html)
+//      a size, planes in the list, and a tooltip on every control (the page checks itself: ?selftest in index.html),
+//      and once more with no internet
 // Usage: node test/smoke.js      Exits 0 when everything passes, 1 with the reasons when not.
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..'), PORT = 8097, BASE = `http://127.0.0.1:${PORT}`;
@@ -39,6 +40,10 @@ function browser() {
   const css = (html.match(/<style>([\s\S]*?)<\/style>/) || [, ''])[1].replace(/\/\*[\s\S]*?\*\//g, '');
   const open = (css.match(/{/g) || []).length, close = (css.match(/}/g) || []).length;
   open === close ? ok('the page styles are balanced') : bad(`page styles: ${open} "{" but ${close} "}"`);
+  // every file the page needs to open is shipped inside the .exe
+  const packed = JSON.parse(fs.readFileSync(path.join(ROOT, 'sea-config.json'), 'utf8')).assets;
+  const missing = [...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="\/(lib\/[^"]+)"/g)].map(m => m[1]).filter(f => !packed[f] || !fs.existsSync(path.join(ROOT, packed[f])));
+  missing.length ? bad('not listed in sea-config.json, so missing from the .exe: ' + missing.join(', ')) : ok('the page\'s own files are packed into the .exe');
   if (fails.length) return finish();
 
   // 2. the app starts and answers
@@ -49,7 +54,7 @@ function browser() {
   for (let i = 0; i < 40 && !up; i++) { await sleep(500); up = await get(BASE + '/api/version').then(r => r.status === 200, () => false); }
   if (!up) { bad('the app did not start on port ' + PORT); return finish(stop); }
   ok('the app starts');
-  const routes = [['/', 'GET'], ['/api/version', 'GET'], ['/api/settings', 'GET'], ['/api/log', 'GET'], ['/api/log.csv', 'GET'], ['/api/trails?mins=5', 'GET'],
+  const routes = [['/', 'GET'], ['/lib/leaflet.js', 'GET'], ['/lib/leaflet.css', 'GET'], ['/api/version', 'GET'], ['/api/settings', 'GET'], ['/api/log', 'GET'], ['/api/log.csv', 'GET'], ['/api/trails?mins=5', 'GET'],
     ['/api/favorites', 'GET'], ['/api/mirror', 'GET'], ['/api/prefs', 'GET'], ['/api/speaker', 'POST', '{"id":"smoke","vis":false}']];
   for (const [p, method, body] of routes) {
     try {
@@ -77,16 +82,17 @@ function browser() {
   if (!exe) console.log('  skip  no Edge or Chrome found, so the page was not opened');
   else {
     const profile = fs.mkdtempSync(path.join(require('os').tmpdir(), 'pr-smoke-'));
-    for (const [name, size] of [['computer', '1500,900'], ['phone', '390,800']]) {
+    for (const [name, size, offline] of [['computer', '1500,900'], ['phone', '390,800'], ['computer', '1500,900', true]]) {
+      const where = name + ' size' + (offline ? ' with no internet' : '');
       let dom = '';
       try {
-        dom = cp.execFileSync(exe, ['--headless=new', '--disable-gpu', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--mute-audio', '--no-first-run', '--window-size=' + size, '--virtual-time-budget=12000',
+        dom = cp.execFileSync(exe, ['--headless=new', '--disable-gpu', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--mute-audio', '--no-first-run', ...(offline ? ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', '--no-proxy-server'] : []), '--window-size=' + size, '--virtual-time-budget=12000',
           '--user-data-dir=' + profile, '--dump-dom', BASE + '/?demo&selftest'], { encoding: 'utf8', timeout: 90000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
-      } catch (e) { bad(`${name}: the browser could not load the page (${e.message.split('\n')[0]})`); continue; }
+      } catch (e) { bad(`${where}: the browser could not load the page (${e.message.split('\n')[0]})`); continue; }
       const m = dom.match(/data-selftest="([^"]*)"/);
-      if (!m) bad(`${name}: the page never finished its own check (it probably stopped on an error while loading)`);
-      else if (m[1] !== 'ok') bad(`${name}: ${m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"')}`);
-      else ok(`the page loads at ${name} size: no errors, map has a size, planes listed, every control has a tooltip`);
+      if (!m) bad(`${where}: the page never finished its own check (it probably stopped on an error while loading)`);
+      else if (m[1] !== 'ok') bad(`${where}: ${m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"')}`);
+      else ok(`the page loads at ${where}: no errors, map has a size, planes listed, every control has a tooltip`);
     }
     try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {}
   }
