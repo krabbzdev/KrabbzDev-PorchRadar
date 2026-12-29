@@ -26,7 +26,7 @@ const rx = http.createServer((q, r) => {
   await new Promise(r => rx.listen(0, '127.0.0.1', r));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-overhead-')), file = path.join(dir, 'settings.json');
   for (const f of ['server.js', 'index.html', 'version.json']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
-  fs.writeFileSync(file, JSON.stringify({ home: HOME, favorites: [{ hex: 'fff001', reg: 'NFFF' }, { hex: 'fff002', reg: 'N2' }, { hex: 'fff009', reg: 'N9' }], defaultFavs: ['N711MG', 'N29UB', 'N247WE', 'N628TS', 'N7478D', 'ADFDF8', 'ADFDF9'], localRx: `http://127.0.0.1:${rx.address().port}/data/aircraft.json`, mirror: { skyQuiet: 'false', skyAlertMi: '2', skyWatch: '"blimp, wch77"' } }));
+  fs.writeFileSync(file, JSON.stringify({ home: HOME, favorites: [{ hex: 'fff001', reg: 'NFFF' }, { hex: 'fff002', reg: 'N2' }, { hex: 'fff009', reg: 'N9' }], defaultFavs: ['N711MG', 'N29UB', 'N247WE', 'N628TS', 'N7478D', 'ADFDF8', 'ADFDF9', 'N9FJ'], localRx: `http://127.0.0.1:${rx.address().port}/data/aircraft.json`, mirror: { skyQuiet: 'false', skyAlertMi: '2', skyWatch: '"blimp, wch77"' } }));
   const port = 8098, B = `http://127.0.0.1:${port}`;
   const app = cp.spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT: String(port), NO_BROWSER: '1' }, stdio: 'ignore' });
   const finish = () => { app.kill(); rx.close(); rx.closeAllConnections(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} process.exit(fails.length ? 1 : 0); }, 500); };

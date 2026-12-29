@@ -1037,7 +1037,8 @@ function setFavoriteNote(hex, text) {
   if (note) f.note = note; else delete f.note;
   saveSettings();
 }
-async function addFavorite(text, noteText = '') {
+const FAV_MAX = 50;
+async function addFavorite(text, noteText = '', starter = false) {
   const note = cleanNote(noteText); // checked first, so a bad note adds nothing
   const q = planeQuery(text);
   if (!q) throw new Error("That doesn't look like a tail number");
@@ -1045,21 +1046,23 @@ async function addFavorite(text, noteText = '') {
   const hex = q.hex || info?.hex || Object.keys(planesSeen).find(h => planesSeen[h].reg === q.reg);
   if (!hex) throw new Error(`Couldn't find a plane registered ${q.reg}. Check the tail number.`);
   const list = settings.favorites || [];
+  if (starter && (list.length >= FAV_MAX || list.some(f => f.hex === hex))) return; // a starting plane never changes or pushes out one of yours
   if (!list.some(f => f.hex === hex)) list.push({ reg: info?.reg || q.reg || planesSeen[hex]?.reg || hex.toUpperCase(), hex, type: info?.type || planesSeen[hex]?.desc || '', owner: info?.owner || '', added: Date.now() });
   if (note) list.find(f => f.hex === hex).note = note; // adding a plane again with a note updates the note
-  settings.favorites = list.slice(-50);
+  settings.favorites = list.slice(-FAV_MAX);
   saveSettings();
   favNext = Math.max(0, settings.favorites.findIndex(f => f.hex === hex)); // check the new one first
 }
 // Planes everyone starts with in Favorite planes. Each is added once per install (remembered in settings.json), so
 // removing one sticks; if the lookup fails (offline) it is tried again at the next start.
 // ADFDF8 and ADFDF9 are the two Air Force One jets (VC-25A 82-8000 and 92-9000), added by transponder code
-const DEFAULT_FAVORITES = ['N29UB', 'N247WE', 'N628TS', 'N711MG', 'N7478D', 'ADFDF8', 'ADFDF9'];
+const DEFAULT_FAVORITES = ['N29UB', 'N247WE', 'N628TS', 'N711MG', 'N7478D', 'ADFDF8', 'ADFDF9', 'N9FJ'];
+const DEFAULT_NOTES = { N9FJ: 'Tom Cruise' };
 async function addDefaultFavorites() {
   const done = settings.defaultFavs || [];
   for (const reg of DEFAULT_FAVORITES) {
     if (done.includes(reg)) continue;
-    try { await addFavorite(reg); } catch (e) { console.log(`Default favorite ${reg} not added: ${e.message}`); continue; }
+    try { await addFavorite(reg, DEFAULT_NOTES[reg], true); } catch (e) { console.log(`Default favorite ${reg} not added: ${e.message}`); continue; }
     settings.defaultFavs = [...(settings.defaultFavs || []), reg];
     saveSettings();
     console.log(`Default favorite added: ${reg}`);
