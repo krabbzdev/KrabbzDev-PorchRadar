@@ -1019,11 +1019,26 @@ async function findPlane(text) {
   return { status: info || hex ? 'notseen' : 'unknown', reg, hex: hex || '', info };
 }
 
-// Favourites, saved in settings.json: [{ reg, hex, added }]
+// Favourites, saved in settings.json: [{ reg, hex, type, owner, added, note }]; the note is optional
 function favoritesOut() {
   return (settings.favorites || []).map(f => ({ ...f, plane: planeOut(f.hex, planesSeen[f.hex]) }));
 }
-async function addFavorite(text) {
+const NOTE_MAX = 60;
+// A note as typed, made one plain line. The page escapes it when showing it. An empty note removes it.
+function cleanNote(v) {
+  if (typeof v !== 'string') throw new Error('The note must be text');
+  const note = v.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+  if (note.length > NOTE_MAX) throw new Error(`Please keep the note to ${NOTE_MAX} characters`);
+  return note;
+}
+function setFavoriteNote(hex, text) {
+  const note = cleanNote(text), f = (settings.favorites || []).find(f => f.hex === hex);
+  if (!f) throw new Error('That plane is not in your favorites');
+  if (note) f.note = note; else delete f.note;
+  saveSettings();
+}
+async function addFavorite(text, noteText = '') {
+  const note = cleanNote(noteText); // checked first, so a bad note adds nothing
   const q = planeQuery(text);
   if (!q) throw new Error("That doesn't look like a tail number");
   const info = await planeDb(q.reg || q.hex);
@@ -1031,6 +1046,7 @@ async function addFavorite(text) {
   if (!hex) throw new Error(`Couldn't find a plane registered ${q.reg}. Check the tail number.`);
   const list = settings.favorites || [];
   if (!list.some(f => f.hex === hex)) list.push({ reg: info?.reg || q.reg || planesSeen[hex]?.reg || hex.toUpperCase(), hex, type: info?.type || planesSeen[hex]?.desc || '', owner: info?.owner || '', added: Date.now() });
+  if (note) list.find(f => f.hex === hex).note = note; // adding a plane again with a note updates the note
   settings.favorites = list.slice(-50);
   saveSettings();
   favNext = Math.max(0, settings.favorites.findIndex(f => f.hex === hex)); // check the new one first
@@ -2013,7 +2029,8 @@ const server = http.createServer(async (req, res) => {
         const b = JSON.parse(await readBody(req) || '{}');
         try {
           if (b.remove) removeFavorite(String(b.remove).toLowerCase());
-          else await addFavorite(b.add);
+          else if (b.note !== undefined && b.hex) setFavoriteNote(String(b.hex).toLowerCase(), b.note);
+          else await addFavorite(b.add, b.note);
         } catch (e) { return send(res, 400, JSON.stringify({ error: e.message })); }
       }
       return send(res, 200, JSON.stringify(favoritesOut()));

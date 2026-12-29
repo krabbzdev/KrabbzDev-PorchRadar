@@ -5,6 +5,7 @@
 //   - none with a dashboard in view, in quiet hours or with the setting off, but the pass is still logged
 //   - a broken entry, a connection dropped halfway and an answer that never ends don't stop the feed
 //   - settings.json isn't rewritten when nothing changed
+//   - a note on a favorite can be added, changed and removed, and a bad one is refused
 //   - no FlightAware feeder stats until someone enters a username
 // Usage: node test/overhead.js [folder with server.js]      Exits 0 when everything passes.
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), os = require('os');
@@ -34,6 +35,10 @@ const rx = http.createServer((q, r) => {
   try {
     if (!await until(() => j('/api/version'), 15000)) throw new Error('the app did not start');
     check((await j('/api/settings')).faUser === '' && (await j('/api/fastats')).notSet === true, 'no FlightAware feeder stats until a username is entered');
+    const note = async body => { const r = await fetch(B + '/api/favorites', { method: 'POST', body: JSON.stringify(body) }), list = await r.json(); return r.status === 200 ? String(list.find(f => f.hex === 'fff009').note) : r.status; };
+    const saved = () => JSON.parse(fs.readFileSync(file, 'utf8')).favorites;
+    const n = [await note({ hex: 'FFF009', note: '  <b>Test\n plane</b> ' }), saved()[2].note, await note({ hex: 'fff009', note: 'x'.repeat(61) }), await note({ hex: 'fff009', note: 5 }), await note({ hex: 'abc123', note: 'x' }), saved()[2].note, await note({ hex: 'fff009', note: ' ' })];
+    check(n.join('|') === '<b>Test plane</b>|<b>Test plane</b>|400|400|400|<b>Test plane</b>|undefined' && saved().length === 3 && !saved().some(f => 'note' in f), 'a favorite\'s note is saved, kept when a bad one is refused, and removed when emptied: ' + n);
     let seq = (await j('/api/alerts')).seq;
     const alerts = async () => { const r = await j('/api/alerts?since=' + seq); if (r.alerts.length) seq = r.seq; return r.alerts; };
     const passed = async hex => (await j('/api/log')).passes.filter(p => p.hex === hex);

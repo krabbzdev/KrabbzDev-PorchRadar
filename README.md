@@ -74,7 +74,7 @@ bottom-right corner.
 - **Your own receiver**: optional. The app finds a PiAware, adsb.im, readsb or tar1090 receiver on your home network by itself (or enter its address in Settings, Feeder) and reads it every second. Its positions win for planes it hears; the internet fills in the rest
 - **AISHub ships**: optional. If you share your AIS receiver with AISHub, add your username in Settings (Ships) and members' ships are added once a minute, with or without AISStream
 - **Backup plane feed**: optional. Add your own OpenSky API client in Settings (Flights) and the app falls back to OpenSky, at most every 30 seconds, whenever adsb.fi is down
-- **Favorite planes**: star any plane (or type its tail number) and the app watches for it worldwide, shows whether
+- **Favorite planes**: star any plane (or type its tail number), add a short note if you like (✎ changes it later), and the app watches for it worldwide, shows whether
   it's flying now or where it was last seen. When one is in range (or a plane matching your Watch list is) it can't be missed: a gold banner across the top, a
   glowing star on its map marker, a spoken alert (outside quiet hours), and a badge on the Flight Wall. A few planes are
   there from the start (N711MG, N29UB, N247WE, N628TS, N7478D, and the two Air Force One jets); remove any you don't want and it stays removed

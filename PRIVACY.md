@@ -4,7 +4,7 @@ Porch Radar runs on your own PC. It has no accounts, no analytics and no trackin
 
 ## What stays on your PC
 
-- **Settings**: your home address and coordinates, an optional office, favorites, your Watch list, an optional FlightAware username, and any keys you add (AISStream, OpenSky, FlightAware AeroAPI, openAIP, CARTO). They are stored in `settings.json` next to the program.
+- **Settings**: your home address and coordinates, an optional office, favorites and your notes on them, your Watch list, an optional FlightAware username, and any keys you add (AISStream, OpenSky, FlightAware AeroAPI, openAIP, CARTO). They are stored in `settings.json` next to the program.
 - **The debug log**: `app.log` next to the program. It leaves your PC only if you choose **Email debug log** and send the email yourself.
 - **Display choices**: theme, map style and similar options are kept in your browser.
 

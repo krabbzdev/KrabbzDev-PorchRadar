@@ -919,6 +919,13 @@
   .fav-add input::placeholder { text-transform: none; }
   .fav-add input:focus { outline: none; border-color: var(--accent); }
   .fav-add button { font: 600 12px Inter, sans-serif; color: #0b0f19; background: #ffd27a; border: 0; border-radius: 8px; padding: 0 10px; cursor: pointer; }
+  .fav-add input.fav-note { text-transform: none; }
+  #favForm { flex-wrap: wrap; }
+  #favNote { flex: 1 0 100%; order: 1; }
+  .fav-row .note { color: var(--text); overflow-wrap: anywhere; }
+  .fav-row .fav-add { margin-top: 4px; }
+  .fav-pen { background: none; border: 0; padding: 4px 6px; font-size: 13px; line-height: 1; color: var(--muted); cursor: pointer; }
+  .fav-pen:hover, .fav-pen:focus-visible { color: var(--accent); }
   .fav-msg { font-size: 12px; color: #ffb547; margin-top: 4px; }
   .fav-msg:empty { display: none; }
   .fav-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 12px; }
@@ -1250,7 +1257,7 @@
     <div id="list"><div class="list-h" id="listH">Aircraft nearby</div><div id="cards"></div></div>
     <details id="favs">
       <summary class="st-h"><span class="chev">▸</span>⭐ Favorite planes<span class="st-sum" id="favSum"></span></summary>
-      <form id="favForm" class="fav-add" autocomplete="off"><input id="favIn" placeholder="Add a tail number, e.g. N1932K" aria-label="Tail number to add to favorites"><button>⭐ Add</button></form>
+      <form id="favForm" class="fav-add" autocomplete="off"><input id="favIn" placeholder="Add a tail number, e.g. N1932K" aria-label="Tail number to add to favorites"><button>⭐ Add</button><input id="favNote" class="fav-note" maxlength="60" placeholder="Note (optional)" aria-label="Note for this plane, optional"></form>
       <div class="fav-msg" id="favMsg"></div>
       <div id="favList"></div>
     </details>
@@ -5942,7 +5949,7 @@ $('favForm').addEventListener('submit', e => {
   const v = $('favIn').value.trim();
   if (!v) return;
   $('favIn').disabled = true;
-  changeFav({ add: v }).then(() => { $('favIn').value = ''; }).catch(err => { $('favMsg').textContent = err.message; })
+  changeFav({ add: v, note: $('favNote').value }).then(() => { $('favIn').value = $('favNote').value = ''; }).catch(err => { $('favMsg').textContent = err.message; })
     .finally(() => { $('favIn').disabled = false; $('favIn').focus(); });
 });
 // ◀ ▶ hide or show the side columns (each browser remembers); the map grows into the space
@@ -5991,17 +5998,43 @@ for (const [id, key, set] of [['utcIn', 'skyUtc', v => utcTimes = v], ['colorIn'
   $(id).checked = load(key, id === 'colorIn' || id === 'groundIn');
   $(id).addEventListener('change', e => { set(e.target.checked); save(key, e.target.checked); redrawAll(); });
 }
+// ✎ on a favorite: type its note in place. Enter, Save or clicking elsewhere keeps it; Esc doesn't.
+var favEditing = null; // the hex of the plane whose note is being typed
+function editNote(hex) {
+  const f = favs.find(f => f.hex === hex), box = $('favList').querySelector(`.fav-row[data-hex="${CSS.escape(hex)}"] > div`);
+  if (!f || !box) return;
+  favEditing = hex;
+  box.innerHTML = `<b>${esc(f.reg || hex.toUpperCase())}</b><form class="fav-add" autocomplete="off"><input class="fav-note" maxlength="60" placeholder="Note" aria-label="Note for ${esc(f.reg || hex)}" title="Your note for this plane. Leave it empty to remove the note."><button title="Save this note">Save</button></form>`;
+  const form = box.querySelector('form'), input = form.querySelector('input');
+  let busy = false;
+  const close = () => { if (favEditing === hex) favEditing = null; renderFavs(); };
+  const commit = async () => {
+    if (busy || favEditing !== hex) return;
+    if (input.value.trim() === (f.note || '')) return close();
+    busy = true;
+    try { await changeFav({ hex, note: input.value }); close(); }
+    catch (err) { $('favMsg').textContent = err.message; busy = false; } // still open, so nothing typed is lost
+  };
+  input.value = f.note || '';
+  form.onclick = e => e.stopPropagation();
+  form.onsubmit = e => { e.preventDefault(); commit(); };
+  form.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  form.addEventListener('focusout', e => { if (!form.contains(e.relatedTarget)) commit(); });
+  input.focus();
+}
 function renderFavs() {
   const live = favs.filter(f => f.plane?.live).length;
   $('favSum').textContent = favs.length ? `· ${favs.length}${live ? `, ${live} flying` : ''}` : '';
+  if (favEditing && favs.some(f => f.hex === favEditing)) return; // a note is being typed: leave the list alone until it's done
+  favEditing = null;
   if (!favs.length) {
     $('favList').innerHTML = `<p class="fav-empty">Star a plane (☆ on its card) or add a tail number above. The app watches your favorites anywhere in the world and remembers where each was last seen. Click one to find it on the map.</p>`;
     return;
   }
   const sorted = [...favs].sort((a, b) => (b.plane?.live - a.plane?.live) || ((b.plane?.seen || 0) - (a.plane?.seen || 0)));
-  $('favList').innerHTML = sorted.map(f => `<div class="fav-row" data-q="${esc(f.reg || f.hex)}" title="Find it on the map">${favBtn(f.hex, f.reg)}
-    <div><b>${esc(f.reg || f.hex.toUpperCase())}</b>${f.type ? ` <small style="display:inline">${esc(nice(f.type))}</small>` : ''}<small>${planeWhere(f.plane)}</small></div></div>`).join('');
-  $('favList').querySelectorAll('.fav-row').forEach(r => r.onclick = () => findPlaneOnMap(r.dataset.q));
+  $('favList').innerHTML = sorted.map(f => `<div class="fav-row" data-hex="${esc(f.hex)}" data-q="${esc(f.reg || f.hex)}" title="Find it on the map">${favBtn(f.hex, f.reg)}
+    <div><b>${esc(f.reg || f.hex.toUpperCase())}</b>${f.type ? ` <small style="display:inline">${esc(nice(f.type))}</small>` : ''}${f.note ? `<small class="note">${esc(f.note)}</small>` : ''}<small>${planeWhere(f.plane)}</small></div><button type="button" class="fav-pen" title="${f.note ? 'Edit' : 'Add'} a note" aria-label="${f.note ? 'Edit' : 'Add'} a note for ${esc(f.reg || f.hex)}">✎</button></div>`).join('');
+  $('favList').querySelectorAll('.fav-row').forEach(r => r.onclick = e => e.target.closest('.fav-pen') ? editNote(r.dataset.hex) : findPlaneOnMap(r.dataset.q));
 }
 loadFavs();
 setInterval(loadFavs, 20000);
@@ -6676,6 +6709,7 @@ const TIPS = {
   '#homeBtn': 'Open Settings: your home, alerts and voice, display, ships, flights, feeder stats, network, updates and more.',
   // favorites, log, ATC, airport panels
   '#favIn': 'Type a tail number, like N1932K, to add that plane to your favorites.',
+  '#favNote': 'A few words to remember why you follow this plane. It shows under the tail number; change it any time with the ✎ button.',
   '#favForm button': 'Add this tail number to Favorite planes. The app then watches for it and remembers where it was last seen.',
   '#tdTabs [data-tab="closest"]': 'The planes that passed closest to home today.',
   '#tdTabs [data-tab="lowest"]': 'The lowest planes within 2 miles of home today.',
