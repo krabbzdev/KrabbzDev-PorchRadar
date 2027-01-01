@@ -205,6 +205,10 @@ async function stockPhoto(model, mfr = '', type = '') {
       const first = w.split('/')[0], parts = first.split('-');
       return [norm(first), parts.length > 2 ? norm(parts.slice(0, 2).join('-')) : ''];
     }).filter(t => /\d/.test(t) && t.length >= 2))];
+    // Articles cover a whole family, so "172S" and "M20E" are under "Cessna 172" and "Mooney M20": without the last letter a
+    // title counts too, when it also names the maker
+    const family = tokens.map(t => (t.match(/^(.*\d\d)[a-z]{1,2}$/) || [])[1]).filter(Boolean), makerWord = norm((mfr || '').split(/\s+/)[0]);
+    const inFamily = title => makerWord && norm(title).includes(makerWord) && family.some(t => norm(title).includes(t));
     const plain = model.replace(/(\w)-(\w)/g, '$1$2');
     const maker = mfr && !norm(model).startsWith(norm(mfr)) ? mfr + ' ' : '';
     const base = (model.split(/\s+/)[0].split('/')[0].match(/^[A-Za-z]+-?\d+/) || [''])[0];
@@ -215,7 +219,8 @@ async function stockPhoto(model, mfr = '', type = '') {
         const r = await get(WIKI + '&generator=search&gsrlimit=5&gsrsearch=' + encodeURIComponent(q));
         const pages = Object.values(JSON.parse(r.body).query?.pages || {})
           .filter(p => !/^List of/i.test(p.title)).sort((a, b) => a.index - b.index);
-        const hit = pages.find(p => p.thumbnail?.source && tokens.some(t => norm(p.title).includes(t)));
+        const pics = pages.filter(p => p.thumbnail?.source);
+        const hit = pics.find(p => tokens.some(t => norm(p.title).includes(t))) || pics.find(p => inFamily(p.title));
         if (hit) { out = wikiPhoto(hit); break; }
         if (!fallback && pages[0]?.thumbnail?.source) fallback = wikiPhoto(pages[0]);
       } catch (e) { failed = true; }
@@ -278,6 +283,8 @@ async function lookup(hex, cs, reg, mfr = '', model = '', type = '') {
     if (all.length) { out.photo = all[0]; out.photos = all; }
   } catch (e) {}
   if (!out.photo) out.photo = await airportDataPhoto(reg, hex); // second choice: Airport-Data.com's photo API
+  // Airport-Data.com sometimes lists a photo but refuses the picture itself, so the page also gets a model photo to fall back on
+  if (out.photo?.site === 'Airport-Data.com' && (model || type)) out.stock = await stockPhoto(model, mfr, type);
   if (!out.photo && (model || type)) out.photo = await stockPhoto(model, mfr, type);
   try {
     const a = JSON.parse(db.value.body).response?.aircraft;
@@ -286,7 +293,8 @@ async function lookup(hex, cs, reg, mfr = '', model = '', type = '') {
       // adsbdb's photo links point at a host that refuses third-party use, so photos come from Planespotters only
     }
   } catch (e) {}
-  if (out.photo || !(model || type)) lookupCache.set(key, out); // no photo yet: try again next time (stockPhoto caches real misses)
+  const settled = out.photo && (out.stock || out.photo.site !== 'Airport-Data.com');
+  if (settled || !(model || type)) lookupCache.set(key, out); // no photo yet: try again next time (stockPhoto caches real misses)
   return out;
 }
 

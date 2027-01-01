@@ -2953,6 +2953,27 @@ function notifySpecial(a) {
 }
 
 // ---------- photo / info / route lookups ----------
+// Does this picture really load? A photo site can list a photo and then refuse the picture, which would leave an empty box.
+const PHOTO_WAIT_MS = 6000;
+const photoLoads = src => new Promise(done => {
+  const img = new Image(), limit = setTimeout(() => done(false), PHOTO_WAIT_MS);
+  img.onload = () => { clearTimeout(limit); done(true); };
+  img.onerror = () => { clearTimeout(limit); done(false); };
+  img.src = src;
+});
+// only the photos that load, in the same order
+async function workingPhotos(list) {
+  const good = await Promise.all(list.map(p => p?.src ? photoLoads(p.src) : false));
+  return list.filter((p, i) => good[i]);
+}
+// Puts the photos that load on a finished lookup: this plane's own, else the stock photo of its model, else none.
+async function addPhotos(L, { photo, photos, stock }) {
+  const own = await workingPhotos(photos?.length ? photos : photo ? [photo] : []);
+  const best = own[0] || (await workingPhotos(stock ? [stock] : []))[0];
+  if (best) L.photo = best;
+  if (own.length && photos?.length) L.photos = own;
+  delete L.checking;
+}
 async function requestLookup(hex, acIn) { // acIn: a plane that isn't in the home feed (exploring)
   if (lookups.has(hex) || DEMO_NO_SERVER) return;
   lookups.set(hex, 'pending');
@@ -2964,7 +2985,9 @@ async function requestLookup(hex, acIn) { // acIn: a plane that isn't in the hom
   try {
     const r = await fetch('/api/lookup/' + hex + '?cs=' + encodeURIComponent(cs) + '&reg=' + encodeURIComponent(reg)
       + '&mfr=' + encodeURIComponent(mfr) + '&model=' + encodeURIComponent(model) + '&type=' + encodeURIComponent(ac?.type || ''));
-    lookups.set(hex, r.ok ? await r.json() : {});
+    const { photo, photos, stock, ...L } = r.ok ? await r.json() : {};
+    lookups.set(hex, L); // the route and owner show right away; the photo follows once it has loaded
+    if (photo) L.checking = addPhotos(L, { photo, photos, stock }).then(render);
   } catch (e) { lookups.set(hex, {}); }
   render();
 }
@@ -4060,7 +4083,7 @@ function photosFor(a) {
   const got = morePhotos.get(a.hex);
   if (got) return got === 'pending' ? [] : got;
   morePhotos.set(a.hex, 'pending');
-  fetch(`/api/photos?hex=${a.hex}&reg=${encodeURIComponent(a.reg || look(a.hex).info?.reg || '')}`).then(r => r.ok ? r.json() : []).catch(() => [])
+  fetch(`/api/photos?hex=${a.hex}&reg=${encodeURIComponent(a.reg || look(a.hex).info?.reg || '')}`).then(r => r.ok ? r.json() : []).then(workingPhotos).catch(() => [])
     .then(list => { morePhotos.set(a.hex, list); if (toHex === a.hex) { const now = current.find(x => x.hex === a.hex); if (now) drawTakeover(now); } });
   return [];
 }
@@ -4409,6 +4432,7 @@ async function openReg(hex, reg) {
   if (!$('regDlg').open) $('regDlg').showModal();
   let r = { faaLoaded: false, faa: null };
   try { r = await fetch('/api/registry/' + encodeURIComponent(reg)).then(x => x.json()); } catch (e) {}
+  await look(hex).checking; // its photo is still loading: a few seconds at most
   const a = tracks.get(hex)?.aircraft || { hex };
   const Lk = look(hex), i = Lk.info || {}, F = r.faa;
   const isUS = /^N[0-9A-Z]{1,5}$/.test(reg);
@@ -5708,7 +5732,7 @@ async function pollExplore() {
         // refresh the open card once the photo and route arrive
         const t = setInterval(() => {
           if (lookups.get(a.hex) === 'pending') return;
-          clearInterval(t);
+          if (!look(a.hex).checking) clearInterval(t); // else once more, when its photo has loaded
           if (m.isTooltipOpen()) m.setTooltipContent(planeTip(cur));
           if (m.isPopupOpen()) m.setPopupContent(explorePopup(cur));
         }, 500);

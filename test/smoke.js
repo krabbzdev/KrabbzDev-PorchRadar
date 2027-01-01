@@ -77,6 +77,10 @@ function browser() {
   try { cp.execFileSync(process.execPath, [path.join(__dirname, 'overhead.js')], { stdio: 'pipe', timeout: 300000 }); ok('overhead, favorite and Watch list planes are noticed with no dashboard open, and the feed recovers from dropped connections'); }
   catch (e) { bad('overhead watch:\n' + String(e.stdout || e.message)); }
 
+  // photos that are listed but don't load
+  try { cp.execFileSync(process.execPath, [path.join(__dirname, 'photos.js')], { stdio: 'pipe', timeout: 30000 }); ok('a photo that does not load is skipped, and the model photo takes its place'); }
+  catch (e) { bad('photos:\n' + String(e.stdout || '') + String(e.stderr || e.message)); }
+
   // 3. the page, in a real browser
   const exe = browser();
   if (!exe) console.log('  skip  no Edge or Chrome found, so the page was not opened');
